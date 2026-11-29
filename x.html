@@ -227,7 +227,7 @@ textarea{display:block;width:100%;padding:12px 14px;border:1px solid var(--line2
 textarea::placeholder{color:#777}
 .cards{margin-top:18px}
 .flash{padding:24px 22px;border:1px solid var(--line2);border-radius:14px;background:var(--bg);text-align:center}
-.flash .count{margin-bottom:10px;color:var(--ink3);font-size:13px}
+.flash .count{margin:0 0 10px;padding:0;background:none;color:var(--ink3);font-size:13px;line-height:1.4;text-align:left}
 .flash .front{font-size:19px;line-height:1.6;overflow-x:auto;overflow-y:hidden}
 .flash .back{margin-top:18px;padding-top:18px;border-top:1px solid var(--line);font-size:17px;line-height:1.65;overflow-x:auto;overflow-y:hidden}
 .flash .row{justify-content:center}
@@ -328,7 +328,9 @@ textarea::placeholder{color:#777}
 @media (max-width:999px){
 html,body{height:auto}
 html.locked,html.locked body{overflow:hidden}
-#app{display:block;height:auto}
+/* the step bar stays at the bottom even when a step is short */
+#app{display:flex;flex-direction:column;height:auto;min-height:100vh;min-height:100dvh}
+.top,.foot{flex:none}
 .top{position:sticky;top:0;z-index:20;height:56px;gap:10px;padding:0 10px}
 .menu{display:flex;flex:none;align-items:center;justify-content:center;width:42px;height:42px;padding:0;border:1px solid var(--line2);border-radius:8px;background:transparent}
 .brand{font-size:0;gap:0}
@@ -337,11 +339,11 @@ html.locked,html.locked body{overflow:hidden}
 .side{display:none;position:fixed;top:0;bottom:0;left:0;z-index:40;width:min(86vw,320px)}
 .side.open{display:block}
 .shade{position:fixed;top:0;right:0;bottom:0;left:0;z-index:30;background:rgba(0,0,0,.75)}
-.split{display:block;height:auto}
+.split{display:flex;flex-direction:column;flex:1 0 auto;height:auto}
 .pane{overflow:visible;padding:22px 16px 30px}
-.work{border-top:1px solid var(--line);border-left:0}
+.work{flex:1 0 auto;border-top:1px solid var(--line);border-left:0}
 .page{height:auto;overflow:visible;padding:22px 16px 44px}
-main{overflow:visible}
+main{display:flex;flex-direction:column;flex:1 0 auto;overflow:visible}
 .foot{position:sticky;bottom:0;z-index:15;gap:8px;padding:6px 10px calc(6px + env(safe-area-inset-bottom,0px))}
 .foot .btn{min-width:0;padding-right:12px;padding-left:12px}
 .stepno{display:none}
@@ -453,8 +455,8 @@ goal:r`Tell the two meanings of “homogeneous” apart and use exactness.`,
 ask:r`From memory: everything about separable equations from Day 1.`,
 points:[
 [r`Separable form`,r`$y'=f(x)\,g(y)$`],
-[r`Method`,r`$\displaystyle\int\frac{dy}{g(y)}=\int f(x)\,dx+C$`],
-[r`Which solutions can be lost?`,r`The constants with $g(y)=0$.`],
+[r`Separable equation: how to solve it`,r`$\displaystyle\int\frac{dy}{g(y)}=\int f(x)\,dx+C$`],
+[r`Separating variables: which solutions can be lost?`,r`The constants with $g(y)=0$.`],
 [r`Solve $y'=xy$`,r`$y=Ce^{x^2/2}$`]],
 learn:[
 {h:'Homogeneous first-order equations',b:[
@@ -467,7 +469,7 @@ r`so the equation becomes $v+xv'=F(v)$, and it separates:`,r`$$\frac{dv}{F(v)-v}
 r`It is not a random trick: it works because $y/x$ becomes the single letter $v$.`]},
 {h:'Worked example',q:r`Solve $\dfrac{dy}{dx}=1+\dfrac{y}{x}$.`,s:[
 r`Let $y=vx$, so $y'=v+xv'$.`,r`Substitute: $v+xv'=1+v$, so $xv'=1$.`,r`Separate and integrate: $$dv=\frac{dx}{x}\;\Rightarrow\;v=\ln|x|+C$$`,r`Go back to $y=vx$: $$y=x(\ln|x|+C),\quad x\ne0$$`]},
-{h:'Check',ask:r`Which one is homogeneous in this first-order sense?`,o:[r`$y'=\dfrac{x^2+y^2}{xy}$`,r`$y'=x^2+y$`,r`$y'=\dfrac{y}{x}+x$`,r`$y'=xy$`],a:0,why:r`$\dfrac{x^2+y^2}{xy}=\dfrac{x}{y}+\dfrac{y}{x}$ depends only on $y/x$.`},
+{h:'Check',ask:r`Which equation has the homogeneous form $y'=F(y/x)$?`,o:[r`$y'=\dfrac{x^2+y^2}{xy}$`,r`$y'=x^2+y$`,r`$y'=\dfrac{y}{x}+x$`,r`$y'=xy$`],a:0,why:r`$\dfrac{x^2+y^2}{xy}=\dfrac{x}{y}+\dfrac{y}{x}$ depends only on $y/x$.`},
 {h:'Exact equations',plot:1,b:[
 r`$M(x,y)\,dx+N(x,y)\,dy=0$ is **exact** if some potential $\Phi(x,y)$ has`,r`$$\Phi_x=M,\qquad\Phi_y=N$$`,
 r`Then the solutions are the level curves $\Phi(x,y)=C$.`,
@@ -544,7 +546,7 @@ practice:[
 [r`Name the method for $y'-\dfrac{2}{x}\,y=x^2$, then solve it.`,[r`Linear, with $P=-\dfrac{2}{x}$`,r`$\mu=x^{-2}$ (on an interval not crossing $0$)`,r`$(x^{-2}y)'=1\;\Rightarrow\;y=x^3+Cx^2$`]]],
 check:[
 [r`Write the integrating factor from memory.`,r`For $y'+Py=Q$: $$\mu=e^{\int P\,dx}$$`],
-[r`Why does it turn the left side into one derivative?`,r`$\mu'=P\mu$, so $\mu y'+\mu Py=\mu y'+\mu'y=(\mu y)'$.`]],
+[r`Why does multiplying $y'+Py$ by the integrating factor $\mu$ give one derivative?`,r`$\mu'=P\mu$, so $\mu y'+\mu Py=\mu y'+\mu'y=(\mu y)'$.`]],
 cards:[
 [r`Standard linear first-order form`,r`$y'+P(x)\,y=Q(x)$`],
 [r`Integrating factor`,r`$\mu=e^{\int P\,dx}$`],
@@ -563,9 +565,9 @@ goal:r`Use the characteristic equation to solve homogeneous constant-coefficient
 ask:r`From memory: the integrating factor and the Bernoulli substitution.`,
 points:[
 [r`Integrating factor for $y'+Py=Q$`,r`$\mu=e^{\int P\,dx}$`],
-[r`After multiplying by $\mu$`,r`$(\mu y)'=\mu Q$`],
+[r`$y'+Py=Q$ after multiplying by $\mu$`,r`$(\mu y)'=\mu Q$`],
 [r`Bernoulli substitution`,r`$v=y^{1-n}$`],
-[r`The equation it leads to`,r`$v'+(1-n)Pv=(1-n)Q$`]],
+[r`Bernoulli: the equation that $v$ satisfies`,r`$v'+(1-n)Pv=(1-n)Q$`]],
 learn:[
 {h:'The characteristic equation',b:[
 r`$$ay''+by'+cy=0,\qquad a\ne0$$`,
@@ -583,7 +585,7 @@ r`The discriminant $b^2-4ac$ tells you the case: positive, zero or negative.`]},
 {h:'Complex roots',plot:2,q:r`Solve $y''+4y'+13y=0$.`,s:[r`$r^2+4r+13=0$`,r`$$r=\frac{-4\pm\sqrt{16-52}}{2}=-2\pm3i$$`,r`$$y=e^{-2x}(C_1\cos3x+C_2\sin3x)$$`],
 n:r`Real part: how fast it decays. Imaginary part: how fast it swings.`},
 {h:'Check',ask:r`$b^2-4ac<0$ means the solutions…`,o:['oscillate inside an exponential',r`are $(C_1+C_2x)e^{rx}$`,'are two pure exponentials','do not exist'],a:0,why:r`Complex roots $\alpha\pm i\beta$ give $e^{\alpha x}$ times cosines and sines.`},
-{h:'Initial conditions',q:r`For the last equation, take $y(0)=1$ and $y'(0)=0$.`,s:[r`$y(0)=C_1$, so $C_1=1$.`,r`$$\begin{aligned}y'=e^{-2x}\big[&-2(C_1\cos3x+C_2\sin3x)\\&-3C_1\sin3x+3C_2\cos3x\big]\end{aligned}$$`,r`$y'(0)=-2C_1+3C_2=0$, so $C_2=\tfrac23$.`,r`$$y=e^{-2x}\left(\cos3x+\tfrac23\sin3x\right)$$`]}
+{h:'Initial conditions',q:r`For $y''+4y'+13y=0$, take $y(0)=1$ and $y'(0)=0$.`,s:[r`$y(0)=C_1$, so $C_1=1$.`,r`$$\begin{aligned}y'=e^{-2x}\big[&-2(C_1\cos3x+C_2\sin3x)\\&-3C_1\sin3x+3C_2\cos3x\big]\end{aligned}$$`,r`$y'(0)=-2C_1+3C_2=0$, so $C_2=\tfrac23$.`,r`$$y=e^{-2x}\left(\cos3x+\tfrac23\sin3x\right)$$`]}
 ],
 keep:r`Distinct roots: two exponentials. Repeated: $(C_1+C_2x)e^{rx}$. $\alpha\pm i\beta$: $e^{\alpha x}(\cos\beta x,\ \sin\beta x)$.`,
 trap:r`For a repeated root, writing only $Ce^{rx}$ loses a solution: you also need $xe^{rx}$.`,
@@ -613,9 +615,9 @@ full:'Euler–Cauchy equations, Wronskian, uniqueness',
 goal:r`Recognise an Euler–Cauchy equation and know what the Wronskian and the uniqueness theorem tell you.`,
 ask:r`From memory: the three characteristic-root cases.`,
 points:[
-[r`Distinct real roots`,r`$C_1e^{r_1x}+C_2e^{r_2x}$`],
-[r`Repeated root`,r`$(C_1+C_2x)\,e^{rx}$`],
-[r`Complex $\alpha\pm i\beta$`,r`$e^{\alpha x}(C_1\cos\beta x+C_2\sin\beta x)$`],
+[r`Constant coefficients, distinct real roots`,r`$C_1e^{r_1x}+C_2e^{r_2x}$`],
+[r`Constant coefficients, repeated root`,r`$(C_1+C_2x)\,e^{rx}$`],
+[r`Constant coefficients, roots $\alpha\pm i\beta$`,r`$e^{\alpha x}(C_1\cos\beta x+C_2\sin\beta x)$`],
 [r`Characteristic equation`,r`$ar^2+br+c=0$`]],
 learn:[
 {h:'Euler–Cauchy equations',b:[
@@ -641,7 +643,7 @@ r`if $p,q,g$ are **continuous** on an interval containing $x_0$, there is exactl
 r`The theorem gives no formula. It tells you the problem has exactly one solution.`,
 r`First order $y'=f(x,y)$: it is enough that $f$ and $\partial f/\partial y$ are continuous near $(x_0,y_0)$ (a local result).`]},
 {h:'Why it matters',b:[[r`**Existence:** a solution is guaranteed.`,r`**Uniqueness:** two different solutions cannot share the same initial data in that region.`,r`If the assumptions fail, there is **no guarantee**. It does not mean there is no solution.`]]},
-{h:'Check',ask:r`The theorem's assumptions fail at $x_0$. What follows?`,o:['Nothing is guaranteed either way','No solution exists','There are infinitely many solutions','The solution is still unique'],a:0,why:r`The theorem only works in one direction. When it does not apply, you must examine the problem itself.`}
+{h:'Check',ask:r`The existence and uniqueness theorem's assumptions fail at $x_0$. What follows?`,o:['Nothing is guaranteed either way','No solution exists','There are infinitely many solutions','The solution is still unique'],a:0,why:r`The theorem only works in one direction. When it does not apply, you must examine the problem itself.`}
 ],
 keep:r`Euler–Cauchy: try $y=x^m$. $\;W=y_1y_2'-y_2y_1'\ne0$ means independent.`,
 trap:r`A repeated Euler–Cauchy root needs $\ln|x|$, not an extra factor of $x$.`,
@@ -651,7 +653,7 @@ practice:[
 [r`In plain words, what does uniqueness mean for an initial value problem?`,[r`With the same valid initial data, there is only **one** solution curve on the interval the theorem covers.`]],
 [r`Solve $x^2y''-xy'+y=0$ for $x>0$.`,[r`$m(m-1)-m+1=(m-1)^2=0$`,r`$y=x\,(C_1+C_2\ln x)$`]]],
 check:[
-[r`“I found a solution” versus “the theorem guarantees a unique one”: what is the difference?`,r`Finding a solution shows that one exists. Uniqueness says no **other** solution can satisfy the same initial data on that interval.`],
+[r`“I found a solution” versus “the existence and uniqueness theorem guarantees a unique one”: what is the difference?`,r`Finding a solution shows that one exists. Uniqueness says no **other** solution can satisfy the same initial data on that interval.`],
 [r`Which trial solves an Euler–Cauchy equation?`,r`$y=x^m$, giving $m(m-1)+am+b=0$.`],
 [r`Write the Wronskian.`,r`$W=y_1y_2'-y_2y_1'$`]],
 cards:[
@@ -662,7 +664,7 @@ cards:[
 [r`Wronskian of $y_1,y_2$`,r`$y_1y_2'-y_2y_1'$`],
 [r`$W(e^x,e^{2x})=\;?$`,r`$e^{3x}$`],
 [r`When does $y''+py'+qy=g$ with initial data have one solution?`,r`When $p,q,g$ are continuous on an interval around $x_0$.`],
-[r`If the theorem's assumptions fail…`,r`there is no guarantee. A solution may still exist.`]]
+[r`If the existence and uniqueness assumptions fail…`,r`there is no guarantee. A solution may still exist.`]]
 });
 
 ;
@@ -674,8 +676,8 @@ goal:r`Separate the complementary and particular solutions, then choose a sensib
 ask:r`From memory: the Euler–Cauchy trial and the Wronskian.`,
 points:[
 [r`Euler–Cauchy trial`,r`$y=x^{m}$`],
-[r`Its auxiliary equation`,r`$m(m-1)+am+b=0$`],
-[r`Repeated root $m$`,r`$x^{m}(C_1+C_2\ln|x|)$`],
+[r`Euler–Cauchy $x^2y''+axy'+by=0$: auxiliary equation`,r`$m(m-1)+am+b=0$`],
+[r`Euler–Cauchy, repeated root $m$`,r`$x^{m}(C_1+C_2\ln|x|)$`],
 [r`Wronskian`,r`$W=y_1y_2'-y_2y_1'$`]],
 learn:[
 {h:'The structure of every solution',b:[
@@ -692,7 +694,7 @@ r`Undetermined coefficients works when $f(x)$ is built from polynomials, exponen
 r`Substitute the trial into the equation and solve for the unknown coefficients.`]},
 {h:'Check',ask:r`Trial for $y''+y=5x^2$?`,o:[r`$Ax^2+Bx+C$`,r`$Ax^2$`,r`$Ax^2+B$`,r`$Ae^{2x}$`],a:0,why:r`Use a **general** polynomial of degree 2. Missing terms can make the coefficients impossible to match.`},
 {h:'Worked example',q:r`Solve $y''-3y'+2y=e^{3x}$.`,s:[
-r`Homogeneous: $r^2-3r+2=(r-1)(r-2)=0$, so $y_c=C_1e^{x}+C_2e^{2x}$.`,
+r`Homogeneous: $r^2-3r+2=0$, so $(r-1)(r-2)=0$ and $y_c=C_1e^{x}+C_2e^{2x}$.`,
 r`$e^{3x}$ is not in $y_c$, so try $y_p=Ae^{3x}$.`,
 r`Substitute: $$(9A-9A+2A)\,e^{3x}=e^{3x}\;\Rightarrow\;A=\tfrac12$$`,
 r`$$y=C_1e^{x}+C_2e^{2x}+\tfrac12e^{3x}$$`]},
@@ -748,7 +750,7 @@ r`$y_1=\cos x$, $y_2=\sin x$, and $W=\cos^2x+\sin^2x=1$.`,
 r`$u_1'=-\sin x\sec x=-\tan x$, so $u_1=\ln|\cos x|$.`,
 r`$u_2'=\cos x\sec x=1$, so $u_2=x$.`,
 r`$$\begin{aligned}y={}&C_1\cos x+C_2\sin x\\&+\cos x\ln|\cos x|+x\sin x\end{aligned}$$`]},
-{h:'Check',ask:r`For $2y''+2y=\sec x$, what is $R(x)$ in the formulas?`,o:[r`$\tfrac12\sec x$`,r`$\sec x$`,r`$2\sec x$`,r`$\cos x$`],a:0,why:r`Divide by $2$ first. The formulas assume the coefficient of $y''$ is $1$.`},
+{h:'Check',ask:r`Variation of parameters on $2y''+2y=\sec x$: what is $R(x)$?`,o:[r`$\tfrac12\sec x$`,r`$\sec x$`,r`$2\sec x$`,r`$\cos x$`],a:0,why:r`Divide by $2$ first. The formulas assume the coefficient of $y''$ is $1$.`},
 {h:'Higher-order equations',b:[
 r`For $a_ny^{(n)}+\dots+a_1y'+a_0y=0$, try $y=e^{rx}$ and solve a degree-$n$ polynomial.`,
 r`$$y'''-6y''+11y'-6y=0$$`,r`$(r-1)(r-2)(r-3)=0$, so $y=C_1e^{x}+C_2e^{2x}+C_3e^{3x}$.`,
@@ -772,7 +774,7 @@ trap:r`Using variation of parameters before dividing by the coefficient of $y''$
 practice:[
 [r`Solve $y'''-3y''+3y'-y=0$.`,[r`$(r-1)^3=0$`,r`$y=e^{x}(C_1+C_2x+C_3x^2)$`]],
 [r`Find the fixed points of $x'=x(1-x)$, $y'=-2y$.`,[r`$x(1-x)=0$ and $-2y=0$`,r`$(0,0)$ and $(1,0)$`]],
-[r`Is $(1,0)$ stable for that system?`,[r`$J=\begin{pmatrix}1-2x&0\\0&-2\end{pmatrix}$`,r`At $(1,0)$: eigenvalues $-1$ and $-2$`,r`**Asymptotically stable.**`]],
+[r`Is the fixed point $(1,0)$ of $x'=x(1-x)$, $y'=-2y$ stable?`,[r`$J=\begin{pmatrix}1-2x&0\\0&-2\end{pmatrix}$`,r`At $(1,0)$: eigenvalues $-1$ and $-2$`,r`**Asymptotically stable.**`]],
 [r`Solve $X'=\begin{pmatrix}2&0\\0&-1\end{pmatrix}X$ and classify the origin.`,[r`Eigenvalues $2,-1$ with eigenvectors $(1,0)$ and $(0,1)$`,r`$X=C_1\begin{pmatrix}1\\0\end{pmatrix}e^{2t}+C_2\begin{pmatrix}0\\1\end{pmatrix}e^{-t}$`,r`A saddle: unstable.`]]],
 check:[
 [r`How does a fixed point differ from a general trajectory?`,r`A fixed point is a constant solution, $F(X^*)=0$: it never moves. A trajectory is the path $X(t)$ traced by any solution.`],
@@ -810,7 +812,7 @@ r`$$a_0=\frac1\pi\int_{-\pi}^{\pi}f(x)\,dx$$`,
 r`$$a_n=\frac1\pi\int_{-\pi}^{\pi}f(x)\cos nx\,dx$$`,
 r`$$b_n=\frac1\pi\int_{-\pi}^{\pi}f(x)\sin nx\,dx$$`,
 r`The constant term is $a_0/2$, not $a_0$.`]},
-{h:'Check',ask:r`In this convention the constant term is…`,o:[r`$a_0/2$`,r`$a_0$`,r`$a_0/\pi$`,r`$2a_0$`],a:0,why:r`$a_0$ is defined with the same factor as the other $a_n$, so the constant is half of it: the average value of $f$.`},
+{h:'Check',ask:r`With $a_0=\dfrac1\pi\displaystyle\int_{-\pi}^{\pi}f\,dx$, the constant term of the Fourier series is…`,o:[r`$a_0/2$`,r`$a_0$`,r`$a_0/\pi$`,r`$2a_0$`],a:0,why:r`$a_0$ is defined with the same factor as the other $a_n$, so the constant is half of it: the average value of $f$.`},
 {h:'Period 2L',b:[
 r`On $-L<x<L$, repeated with period $2L$:`,
 r`$$f(x)\sim\frac{a_0}{2}+\sum_{n=1}^{\infty}\left(a_n\cos\frac{n\pi x}{L}+b_n\sin\frac{n\pi x}{L}\right)$$`,
@@ -820,13 +822,13 @@ r`The factor $\pi/L$ stretches the waves so they fit the period.`]},
 {h:'Worked example',q:r`Find the series of $f(x)=x$ on $(-\pi,\pi)$, repeated.`,s:[
 r`$x$ is odd, so $a_0=0$ and every $a_n=0$.`,
 r`$x\sin nx$ is even, so $$b_n=\frac2\pi\int_0^{\pi}x\sin nx\,dx$$`,
-r`By parts: $$\begin{aligned}\int_0^{\pi}x\sin nx\,dx&=\left[-\frac{x\cos nx}{n}\right]_0^{\pi}+\frac1n\int_0^{\pi}\cos nx\,dx\\&=-\frac{\pi(-1)^n}{n}\end{aligned}$$`,
+r`By parts: $$\begin{aligned}\int_0^{\pi}x\sin nx\,dx&=\left[-\frac{x\cos nx}{n}\right]_0^{\pi}\\&\quad+\frac1n\int_0^{\pi}\cos nx\,dx\\&=-\frac{\pi(-1)^n}{n}\end{aligned}$$`,
 r`$$b_n=\frac{2(-1)^{n+1}}{n}$$`,
-r`$$x\sim2\left(\sin x-\frac{\sin2x}{2}+\frac{\sin3x}{3}-\frac{\sin4x}{4}+\dots\right)$$`]},
+r`$$\begin{aligned}x\sim2\Big(&\sin x-\frac{\sin2x}{2}+\frac{\sin3x}{3}\\&-\frac{\sin4x}{4}+\dots\Big)\end{aligned}$$`]},
 {h:'Jumps',b:[
 r`At a jump of the periodic extension, the series converges to the **midpoint** of the left and right limits.`,
 r`For $f(x)=x$ at $x=\pi$ the limits are $\pi$ and $-\pi$, so the series gives $0$. Every $\sin n\pi$ is $0$: it fits.`]},
-{h:'Check',ask:r`$f$ jumps from $2$ to $6$ at $x_0$. The series converges there to…`,o:['4','2','6','0'],a:0,why:r`The midpoint: $(2+6)/2=4$.`},
+{h:'Check',ask:r`$f$ jumps from $2$ to $6$ at $x_0$. Its Fourier series converges there to…`,o:['4','2','6','0'],a:0,why:r`The midpoint: $(2+6)/2=4$.`},
 {h:'Orthogonality',plot:13,b:[
 r`Over a full period, different sine and cosine harmonics have **zero** cross-integrals.`,
 r`So multiplying by one basis function and integrating isolates exactly one coefficient. That is where all three formulas come from.`]}
@@ -835,19 +837,19 @@ keep:r`$a_n=\dfrac1L\displaystyle\int_{-L}^{L}f\cos\frac{n\pi x}{L}\,dx$, $b_n$ 
 trap:r`The constant term is $a_0/2$. At a jump the series takes the midpoint.`,
 practice:[
 [r`Write $a_0$, $a_n$ and $b_n$ for period $2\pi$.`,[r`$a_0=\dfrac1\pi\displaystyle\int_{-\pi}^{\pi}f\,dx$`,r`$a_n=\dfrac1\pi\displaystyle\int_{-\pi}^{\pi}f\cos nx\,dx$`,r`$b_n=\dfrac1\pi\displaystyle\int_{-\pi}^{\pi}f\sin nx\,dx$`]],
-[r`What changes for period $2L$?`,[r`Replace $nx$ by $\dfrac{n\pi x}{L}$.`,r`Use the factor $\dfrac1L$ and integrate over $[-L,L]$.`]],
+[r`In the Fourier coefficient formulas, what changes for period $2L$?`,[r`Replace $nx$ by $\dfrac{n\pi x}{L}$.`,r`Use the factor $\dfrac1L$ and integrate over $[-L,L]$.`]],
 [r`Without integrating: which coefficients vanish for $f(x)=x^2$ on $(-\pi,\pi)$?`,[r`$x^2$ is even.`,r`Every $b_n=0$.`]],
 [r`Find $b_n$ for the square wave: $-1$ on $(-\pi,0)$, $+1$ on $(0,\pi)$.`,[r`$f$ is odd, so $b_n=\dfrac2\pi\displaystyle\int_0^{\pi}\sin nx\,dx$`,r`$b_n=\dfrac{2}{n\pi}\big(1-(-1)^n\big)$`,r`$b_n=\dfrac{4}{n\pi}$ for odd $n$, and $0$ for even $n$`]]],
 check:[
-[r`Write the series template and all three coefficient formulas (period $2\pi$).`,r`$$f\sim\frac{a_0}{2}+\sum(a_n\cos nx+b_n\sin nx)$$
+[r`Write the Fourier series and all three coefficient formulas (period $2\pi$).`,r`$$f\sim\frac{a_0}{2}+\sum(a_n\cos nx+b_n\sin nx)$$
 $a_0,a_n,b_n=\dfrac1\pi\displaystyle\int_{-\pi}^{\pi}f\cdot\{1,\ \cos nx,\ \sin nx\}\,dx$`],
-[r`Why can each coefficient be found separately?`,r`Orthogonality: over a full period, different harmonics integrate to zero against each other.`]],
+[r`Why can each Fourier coefficient be found separately?`,r`Orthogonality: over a full period, different harmonics integrate to zero against each other.`]],
 cards:[
 [r`Fourier series, period $2\pi$`,r`$\dfrac{a_0}{2}+\displaystyle\sum_{n\ge1}(a_n\cos nx+b_n\sin nx)$`],
 [r`$a_n$ for period $2\pi$`,r`$\dfrac1\pi\displaystyle\int_{-\pi}^{\pi}f(x)\cos nx\,dx$`],
 [r`$b_n$ for period $2L$`,r`$\dfrac1L\displaystyle\int_{-L}^{L}f(x)\sin\dfrac{n\pi x}{L}\,dx$`],
 [r`The constant term of a Fourier series`,r`$a_0/2$, the average value of $f$`],
-[r`Value of the series at a jump`,r`The midpoint of the two one-sided limits`],
+[r`Value of a Fourier series at a jump`,r`The midpoint of the two one-sided limits`],
 [r`Series of $f(x)=x$ on $(-\pi,\pi)$`,r`$2\left(\sin x-\dfrac{\sin2x}{2}+\dfrac{\sin3x}{3}-\dots\right)$`]]
 });
 
@@ -861,7 +863,7 @@ points:[
 [r`$a_n$, period $2L$`,r`$\dfrac1L\displaystyle\int_{-L}^{L}f\cos\dfrac{n\pi x}{L}\,dx$`],
 [r`$b_n$, period $2L$`,r`$\dfrac1L\displaystyle\int_{-L}^{L}f\sin\dfrac{n\pi x}{L}\,dx$`],
 [r`$f(x)=x$ on $(-\pi,\pi)$ has only…`,r`sine terms`],
-[r`At a jump the series gives…`,r`the midpoint`]],
+[r`At a jump a Fourier series gives…`,r`the midpoint`]],
 learn:[
 {h:'Even and odd',b:[
 {t:[[r`Even: $f(-x)=f(x)$`,'mirror image in the $y$-axis'],[r`Odd: $f(-x)=-f(x)$`,r`half-turn about the origin`],['Neither','satisfies neither rule']]},
@@ -872,7 +874,7 @@ r`$$\int_{-L}^{L}f_{\text{even}}\,dx=2\int_0^{L}f\,dx,\qquad\int_{-L}^{L}f_{\tex
 {t:[[r`even $\times$ even`,'even'],[r`odd $\times$ odd`,'even'],[r`even $\times$ odd`,'odd']]}]},
 {h:'Check',ask:r`odd $\times$ odd is…`,o:['even','odd','neither','zero'],a:0,why:r`Two sign flips cancel: $(-f)(-g)=fg$.`},
 {h:'What symmetry does to the series',b:[
-{t:[[r`even $f$`,r`$b_n=0$: cosines only, with $a_0,a_n=\dfrac2L\displaystyle\int_0^{L}$`],[r`odd $f$`,r`$a_0=a_n=0$: sines only, with $b_n=\dfrac2L\displaystyle\int_0^{L}$`]]}]},
+{t:[[r`even $f$`,r`$b_n=0$: cosines only, with $a_n=\dfrac2L\displaystyle\int_0^{L}f\cos\dfrac{n\pi x}{L}\,dx$ (including $a_0$)`],[r`odd $f$`,r`$a_0=a_n=0$: sines only, with $b_n=\dfrac2L\displaystyle\int_0^{L}f\sin\dfrac{n\pi x}{L}\,dx$`]]}]},
 {h:'Half-range series',plot:8,b:[
 r`$f$ is given only on $(0,L)$. Extend it to $(-L,L)$:`,
 [r`**Even extension** (mirror it): a cosine series`,r`**Odd extension** (mirror and flip): a sine series`],
@@ -1088,10 +1090,10 @@ full:'Transfer functions, impulse response, convolution',
 goal:r`Connect Laplace transforms to input–output systems.`,
 ask:r`Re-solve yesterday's problem without looking: $y''+3y'+2y=0$, $y(0)=1$, $y'(0)=0$.`,
 points:[
-[r`Transformed equation`,r`$(s^2+3s+2)\,Y=s+3$`],
-[r`Partial fractions`,r`$Y=\dfrac{2}{s+1}-\dfrac1{s+2}$`],
-[r`Solution`,r`$y=2e^{-t}-e^{-2t}$`],
-[r`Quick check`,r`$y(0)=1$, $y'(0)=0$`]],
+[r`$y''+3y'+2y=0$, $y(0)=1$, $y'(0)=0$: the equation for $Y$`,r`$(s^2+3s+2)\,Y=s+3$`],
+[r`$y''+3y'+2y=0$, $y(0)=1$, $y'(0)=0$: $Y$ in partial fractions`,r`$Y=\dfrac{2}{s+1}-\dfrac1{s+2}$`],
+[r`$y''+3y'+2y=0$, $y(0)=1$, $y'(0)=0$: the solution $y(t)$`,r`$y=2e^{-t}-e^{-2t}$`],
+[r`Quick check for $y=2e^{-t}-e^{-2t}$`,r`$y(0)=1$, $y'(0)=0$`]],
 learn:[
 {h:'The transfer function',b:[
 r`For a linear time-invariant system with **zero** initial conditions,`,r`$$H(s)=\frac{Y(s)}{X(s)}$$`,
@@ -1191,7 +1193,7 @@ cards:[
 [r`Separation of variables starts with`,r`$u(x,t)=X(x)\,T(t)$`],
 [r`The $x$ problem for fixed ends`,r`$X''+\lambda X=0$, $X(0)=X(L)=0$`],
 [r`Eigenvalues for fixed ends`,r`$\lambda_n=(n\pi/L)^2$`],
-[r`Time factor of mode $n$`,r`$A_n\cos\dfrac{n\pi ct}{L}+B_n\sin\dfrac{n\pi ct}{L}$`],
+[r`Wave equation: time factor of mode $n$`,r`$A_n\cos\dfrac{n\pi ct}{L}+B_n\sin\dfrac{n\pi ct}{L}$`],
 [r`D'Alembert with $g=0$`,r`$\tfrac12\big[f(x-ct)+f(x+ct)\big]$`],
 [r`$f(x-ct)$ moves…`,r`right, at speed $c$`]]
 });
@@ -1235,7 +1237,7 @@ r`$u=X(x)\,Y(y)$ gives $\dfrac{X''}{X}=-\dfrac{Y''}{Y}$. One direction gives sin
 r`With $u=0$ on $x=0$, $x=L$, $y=0$ and $u(x,H)=f(x)$:`,
 r`$$u=\sum_{n=1}^{\infty}b_n\sin\frac{n\pi x}{L}\,\frac{\sinh(n\pi y/L)}{\sinh(n\pi H/L)}$$`,
 r`with $b_n=\dfrac2L\displaystyle\int_0^{L}f\sin\dfrac{n\pi x}{L}\,dx$. At $y=H$ the ratio is $1$, leaving the sine series of $f$.`]},
-{h:'Check',ask:r`Why $\sinh(n\pi y/L)$ in the $y$ direction?`,o:[r`It vanishes at $y=0$ and pairs with $\sin(n\pi x/L)$`,r`It oscillates in $y$`,r`It decays as $y$ grows`,r`It vanishes at $y=H$`],a:0,why:r`$\sinh0=0$ meets the bottom boundary, and it solves $Y''=(n\pi/L)^2Y$.`},
+{h:'Check',ask:r`Laplace on a rectangle with $u=0$ at $y=0$: why $\sinh(n\pi y/L)$ in $y$?`,o:[r`It vanishes at $y=0$ and pairs with $\sin(n\pi x/L)$`,r`It oscillates in $y$`,r`It decays as $y$ grows`,r`It vanishes at $y=H$`],a:0,why:r`$\sinh0=0$ meets the bottom boundary, and it solves $Y''=(n\pi/L)^2Y$.`},
 {h:'Three equations side by side',b:[{t:[
 [r`Wave: $u_{tt}=c^2u_{xx}$`,'second time derivative: disturbances travel and oscillate'],
 [r`Heat: $u_t=\alpha^2u_{xx}$`,'first time derivative: differences smooth out'],
@@ -1246,19 +1248,19 @@ trap:r`Never reuse the finite-bar sum on an infinite bar: use a transform.`,
 practice:[
 [r`Which PDE describes the diffusion of heat?`,[r`$u_t=\alpha^2u_{xx}$`]],
 [r`Finite bar with ends at zero: which spatial eigenfunctions appear?`,[r`$\sin\dfrac{n\pi x}{L}$`]],
-[r`Why do higher Fourier modes decay faster?`,[r`The exponent is $-\alpha^2(n\pi/L)^2t$, proportional to $-n^2$.`]],
+[r`Heat equation: why do higher Fourier modes decay faster?`,[r`The exponent is $-\alpha^2(n\pi/L)^2t$, proportional to $-n^2$.`]],
 [r`What does Laplace's equation describe for heat?`,[r`The steady-state temperature distribution, which no longer changes in time.`]],
 [r`$L=\pi$, $\alpha=1$, $u(x,0)=2\sin3x$. Find $u(x,t)$.`,[r`Only mode $n=3$, with decay rate $\alpha^2n^2=9$.`,r`$u=2e^{-9t}\sin3x$`]]],
 check:[
 [r`From memory, write the wave, heat and Laplace equations.`,r`$u_{tt}=c^2u_{xx}$, $\;u_t=\alpha^2u_{xx}$, $\;u_{xx}+u_{yy}=0$`],
-[r`What behaviour does each one model?`,r`Wave: travelling oscillations. Heat: diffusion that smooths. Laplace: a steady state.`]],
+[r`What behaviour do the wave, heat and Laplace equations each model?`,r`Wave: travelling oscillations. Heat: diffusion that smooths. Laplace: a steady state.`]],
 cards:[
 [r`Heat equation`,r`$u_t=\alpha^2u_{xx}$`],
 [r`Finite bar, zero ends: solution`,r`$\displaystyle\sum b_n\sin\dfrac{n\pi x}{L}e^{-\alpha^2(n\pi/L)^2t}$`],
 [r`Heat coefficients $b_n$`,r`$\dfrac2L\displaystyle\int_0^{L}f\sin\dfrac{n\pi x}{L}\,dx$`],
 [r`Infinite or semi-infinite bar: which tool?`,r`A Fourier (sine or cosine) transform`],
 [r`Laplace equation`,r`$u_{xx}+u_{yy}=0$`],
-[r`Rectangle with data on $y=H$`,r`$\sin\dfrac{n\pi x}{L}$ times $\dfrac{\sinh(n\pi y/L)}{\sinh(n\pi H/L)}$`]]
+[r`Laplace on a rectangle, data on $y=H$`,r`$\sin\dfrac{n\pi x}{L}$ times $\dfrac{\sinh(n\pi y/L)}{\sinh(n\pi H/L)}$`]]
 });
 
 ;
@@ -1281,7 +1283,7 @@ T(1,6,r`Solve $y'=(1+y^2)\cos x$.`,ode('y1-(1+y^2)*cos(x)',1,'tan(sin(x)+C)'),[r
 P(1,[ode('y1-4x',1,'2x^2+C'),ode('y1-2x*y',1,'C*exp(x^2)'),ode('y1-x*(1+y)',1,'C*exp(x^2/2)-1'),
 mc([r`No: it is linear, $y'-y=x$`,r`Yes: $f=x$ and $g=y$`,r`Yes, after dividing by $y$`,r`Yes, after dividing by $x$`],r`A sum $x+y$ cannot be written as a product $f(x)\,g(y)$.`)]);
 
-T(2,2,r`Solve $y'=\dfrac{y}{x}+\left(\dfrac{y}{x}\right)^2$ for $x>0$.`,ode('y1-y/x-(y/x)^2',1,'-x/(ln(x)+C)'),[r`$y=vx$ gives $v+xv'=v+v^2$`,r`$\dfrac{dv}{v^2}=\dfrac{dx}{x}\;\Rightarrow\;-\dfrac1v=\ln x+C$`,r`$y=-\dfrac{x}{\ln x+C}$`]);
+T(2,2,r`Solve $y'=\dfrac{y}{x}+\left(\dfrac{y}{x}\right)^2$ for $x>0$.`,ode('y1-y/x-(y/x)^2',1,'-x/(ln(x)+C)'),[r`$y=vx$ gives $v+xv'=v+v^2$`,r`$\dfrac{dv}{v^2}=\dfrac{dx}{x}\;\Rightarrow\;-\dfrac1v=\ln x+C$`,r`$y=-\dfrac{x}{\ln x+C}$ (and also $y=0$, lost when dividing by $v^2$)`]);
 T(2,5,r`Solve $(2x+y)\,dx+(x+2y)\,dy=0$.`,imp('2x+y','x+2y','x^2+x*y+y^2=C'),[r`$M_y=1=N_x$, so it is exact.`,r`$\Phi=x^2+xy+h(y)$`,r`$x+h'(y)=x+2y$, so $h=y^2$`,r`$x^2+xy+y^2=C$`]);
 P(2,[ode('y1-2-y/x',1,'x*(2ln(x)+C)'),mc([r`Yes: $M_y=N_x=2$`,r`No: $M_y=6x$`,r`No: $N_x=4$`,r`Only when $y>0$`],r`$M_y=\partial(3x^2+2y)/\partial y=2$ and $N_x=\partial(2x+4y)/\partial x=2$.`),imp('3x^2+2y','2x+4y','x^3+2x*y+2y^2=C')]);
 
@@ -1317,12 +1319,12 @@ mc([r`$(0,0)$ and $(1,0)$`,r`$(0,0)$ only`,r`$(1,0)$ and $(0,1)$`,r`$(0,-2)$ and
 mc(['Asymptotically stable','Unstable saddle','A centre','An unstable node'],r`At $(1,0)$ the Jacobian has eigenvalues $-1$ and $-2$, both negative.`),
 mc(['A saddle: unstable','Asymptotically stable','A centre','A stable spiral'],r`The eigenvalues $2$ and $-1$ have opposite signs.`)]);
 
-T(8,4,r`Using that result, what is $b_3$?`,val('2/3','2/3',[],{lead:'b_3 ='}),[r`$b_n=\dfrac{2(-1)^{n+1}}{n}$`,r`$b_3=\dfrac23$`]);
+T(8,4,r`$f(x)=x$ on $(-\pi,\pi)$ has $b_n=\dfrac{2(-1)^{n+1}}{n}$. What is $b_3$?`,val('2/3','2/3',[],{lead:'b_3 ='}),[r`$b_n=\dfrac{2(-1)^{n+1}}{n}$`,r`$b_3=\dfrac23$`]);
 P(8,[self,mc([r`Use $\dfrac{n\pi x}{L}$, the factor $\dfrac1L$ and the interval $[-L,L]$`,r`Only the limits change`,r`The factor becomes $\dfrac2\pi$`,r`The cosine terms disappear`],r`The waves are stretched to fit period $2L$.`),
 mc([r`Every $b_n=0$`,r`Every $a_n=0$`,r`Only $a_0=0$`,r`None of them`],r`$x^2$ is even, so $x^2\sin nx$ is odd and integrates to zero.`),
 Object.assign(val('2(1-(-1)^n)/(n*pi)','2(1-(-1)^n)/(n pi)',['n'],{int:['n'],lead:'b_n ='}),{q:r`Square wave: $-1$ on $(-\pi,0)$ and $+1$ on $(0,\pi)$. Type $b_n$ (use n).`})]);
 
-T(9,6,r`With $L=\pi$, type $a_n$ of that cosine series for **odd** $n$.`,val('-4/(pi*n^2)','-4/(pi n^2)',['n'],{odd:['n'],lead:'a_n ='}),[r`$a_n=-\dfrac{4L}{n^2\pi^2}$`,r`With $L=\pi$: $a_n=-\dfrac{4}{\pi n^2}$`]);
+T(9,6,r`Cosine half-range series of $f(x)=x$ on $(0,\pi)$: type $a_n$ for **odd** $n$.`,val('-4/(pi*n^2)','-4/(pi n^2)',['n'],{odd:['n'],lead:'a_n ='}),[r`$a_n=-\dfrac{4L}{n^2\pi^2}$`,r`With $L=\pi$: $a_n=-\dfrac{4}{\pi n^2}$`]);
 P(9,[mc(['Odd','Even','Neither','Both'],r`$\sin(-x)=-\sin x$.`),mc([r`All $b_n$`,r`All $a_n$`,r`Only $a_0$`,r`None`],r`An even function has only the constant and cosine terms.`),mc(['The odd extension','The even extension','No extension','A shift by $L$'],r`Odd functions have sine-only series.`),
 Object.assign(val('2(1-(-1)^n)/(n*pi)','2(1-(-1)^n)/(n pi)',['n'],{int:['n'],lead:'b_n ='}),{q:r`Sine half-range series of $f(x)=1$ on $(0,\pi)$: type $b_n$ (use n).`})]);
 
@@ -1758,7 +1760,7 @@ const reveal=e=>{if(e)e.scrollIntoView({block:'nearest'})};
 
 /* ---------- an answer to a differential equation, drawn ---------- */
 let plots=0;
-function graph(t,src){const f=MX.curve(t,src);if(!f||f.consts.length>2)return null;
+function graph(t,src,own){const f=MX.curve(t,src);if(!f||f.consts.length>2)return null;
 const v=f.v,n=f.consts.length,start=[1,.5].slice(0,n),others=n==1?[[-2],[-1],[-.5],[.5],[1],[2]]:n==2?[[1,0],[0,1]]:[];
 let x0=-3,x1=3;
 if(v=='t'){x0=0;x1=5}else if(![-2.7,-1.9,-1.1,-.4].some(x=>isFinite(f.at(x,start)))){x0=0;x1=4}
@@ -1788,10 +1790,10 @@ s+='<path class="main" d="'+path(start)+'"/>';
 if(ic)s+='<circle class="dot0" cx="'+r1(px(ic[0]))+'" cy="'+r1(py(ic[2]))+'" r="5"/>';
 s+='</g><rect class="frame" x="'+L+'" y="'+T+'" width="'+(W-L-R)+'" height="'+(H-T-B)+'"/><text class="name" x="'+(W-R-6)+'" y="'+(H-B-7)+'" text-anchor="end">'+v+'</text><text class="name" x="'+(L+8)+'" y="'+(T+16)+'">y</text>';
 const label=c=>c.replace(/\d/,'<sub>$&</sub>');
-const note=n==0?'Your solution'+(ic?'. The dot is the starting value it has to pass through.':'.')
-:n==1?'The thick curve is your answer for the '+f.consts[0]+' you choose. Thin curves use other values of '+f.consts[0]+'.'+(m?' The short strokes are the slope the equation demands at each point: every solution runs along them.':'')
-:'The thick curve is your answer for the constants you choose. Thin solid: '+label(f.consts[0])+' = 1, '+label(f.consts[1])+' = 0. Dashed: the other way round. Every mix of the two is a solution.';
-const fig=document.createElement('figure');fig.innerHTML='<h3>Your answer, drawn</h3><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Graph of the solution">'+s+'</svg>'
+const who=own?'your answer':'the solution',note=n==0?(own?'Your solution':'The solution')+(ic?'. The dot is the starting value it has to pass through.':'.')
+:n==1?'The thick curve is '+who+' for the '+f.consts[0]+' you choose. Thin curves use other values of '+f.consts[0]+'.'+(m?' The short strokes are the slope the equation demands at each point: every solution runs along them.':'')
+:'The thick curve is '+who+' for the constants you choose. Thin solid: '+label(f.consts[0])+' = 1, '+label(f.consts[1])+' = 0. Dashed: the other way round. Every mix of the two is a solution.';
+const fig=document.createElement('figure');fig.innerHTML='<h3>'+(own?'Your answer':'The solution')+', drawn</h3><svg viewBox="0 0 '+W+' '+H+'" role="img" aria-label="Graph of the solution">'+s+'</svg>'
 +f.consts.map((c,i)=>'<label class="dial"><span>'+label(c)+'</span><input type="range" min="-3" max="3" step="0.1" value="'+start[i]+'"><output>'+start[i]+'</output></label>').join('')+'<figcaption>'+note+'</figcaption>';
 const dials=$$('input',fig);dials.forEach(d=>d.addEventListener('input',()=>{const k=dials.map(x=>+x.value);dials.forEach((x,i)=>x.nextElementSibling.textContent=k[i]);$('.main',fig).setAttribute('d',path(k))}));
 return fig}
@@ -1844,7 +1846,7 @@ $('.worked',box).innerHTML=n?'<h3>'+(r.sol?'Solution':'Hint')+'</h3>'+stepsList(
 const hb=$('[data-w=hint]',box);if(hb){hb.disabled=!!r.sol||(r.hints||0)>=maxHint;hb.textContent=r.hints?'Another hint':'Hint'}
 const sb=$('[data-w=sol]',box);if(sb)sb.hidden=!!r.sol;
 if(r.res&&r.res.ok&&r.done)box.dataset.ok=r.res.input;else delete box.dataset.ok;
-if(t.t=='ode'){const want=r.res&&r.res.ok?r.res.input:r.sol?t.ex:'',at=$('.plot',box);if(at.dataset.src!==want){at.dataset.src=want;at.textContent='';const g=want&&graph(t,want);if(g)at.appendChild(g)}}
+if(t.t=='ode'){const own=!!(r.res&&r.res.ok),want=own?r.res.input:r.sol?t.ex:'',at=$('.plot',box),tag=own+':'+want;if(at.dataset.src!==tag){at.dataset.src=tag;at.textContent='';const g=want&&graph(t,want,own);if(g)at.appendChild(g)}}
 if(h.painted)h.painted()}
 const after=()=>{const n=$('[data-w=next]',box)||$('.rate .pri',box);focus(n);reveal(n||fb)};
 function submit(){const v=inp.value,res=MX.check(t,v);r.input=v;r.warn='';
