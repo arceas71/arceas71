@@ -3,87 +3,17 @@
 <head>
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,maximum-scale=1,user-scalable=no,viewport-fit=cover">
-<meta name="theme-color" content="#0b0c0f">
+<meta name="theme-color" content="#000000">
 <title>Orbit</title>
 <style>
-*{box-sizing:border-box;margin:0;padding:0;-webkit-tap-highlight-color:transparent}
-html,body{height:100%;overflow:hidden;background:#0b0c0f;color:#f5f5f5;font-family:Inter,-apple-system,"Segoe UI",Roboto,sans-serif;user-select:none;-webkit-user-select:none}
-#app{height:100vh;height:100dvh;display:flex;flex-direction:column;align-items:center;background:radial-gradient(circle at 50% 48%,#1b1d23 0,#0b0c0f 70%);padding:max(14px,env(safe-area-inset-top)) 8px max(14px,env(safe-area-inset-bottom))}
-header{text-align:center}
-.brand{font:600 12px ui-monospace,Menlo,Consolas,monospace;letter-spacing:.5em;color:#777;padding-left:.5em}
-h1{font-size:clamp(22px,7vw,32px);font-weight:800;margin-top:6px}
-.gold{color:#f4c542}
-#hud{display:flex;width:100%;max-width:420px;justify-content:space-around;margin-top:14px;text-align:center}
-#hud b{display:block;font-size:26px;font-variant-numeric:tabular-nums}
-#hud span{font-size:11px;color:#8b8e97;text-transform:uppercase;letter-spacing:.12em}
-#stage{flex:1;min-height:0;width:100%;display:flex;align-items:center;justify-content:center;position:relative}
-canvas{display:block;touch-action:none}
-footer{display:flex;gap:10px;width:100%;max-width:420px;padding:0 8px}
-button{font:inherit;font-weight:700;border-radius:12px;border:1px solid #3a3d46;background:#16181d;color:#f5f5f5;padding:13px 16px;cursor:pointer;flex:1}
-button.primary{background:#f4c542;border-color:#f4c542;color:#14110a}
-button:focus-visible{outline:2px solid #fff;outline-offset:2px}
-.overlay{position:fixed;inset:0;background:rgba(6,7,9,.86);display:none;align-items:center;justify-content:center;padding:18px;z-index:5}
-.overlay.show{display:flex}
-.card{width:100%;max-width:400px;max-height:100%;overflow:auto;background:#14161b;border:1px solid #2c2f37;border-radius:18px;padding:22px;text-align:center}
-.card h2{font-size:24px;margin-bottom:8px}
-.card p{color:#a7aab3;font-size:14px;line-height:1.5;margin-bottom:16px}
-.big{font-size:60px;font-weight:800;color:#f4c542;line-height:1.1}
-.row{display:flex;gap:10px}
-.stats{display:flex;justify-content:space-around;margin:6px 0 16px}
-.stats b{display:block;font-size:22px}
-.stats span{font-size:11px;color:#8b8e97}
-#chart{display:flex;align-items:flex-end;gap:4px;height:110px;margin-bottom:4px;border-bottom:1px solid #333}
-#chart div{flex:1;background:#f4c542;border-radius:3px 3px 0 0}
-#chart div.empty{background:#2a2d34}
-.axis{display:flex;justify-content:space-between;font-size:11px;color:#8b8e97;margin-bottom:14px}
-table{width:100%;border-collapse:collapse;font-size:14px;margin-bottom:16px;font-variant-numeric:tabular-nums}
-th{font-size:11px;color:#8b8e97;font-weight:600;padding:6px 2px}
-td{padding:8px 2px;border-top:1px solid #272a31}
+*{margin:0;padding:0;-webkit-tap-highlight-color:transparent}
+html,body{width:100%;height:100%;overflow:hidden;background:#000;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
+body{position:fixed;display:flex;align-items:center;justify-content:center}
+canvas{display:block;touch-action:none;cursor:pointer}
 </style>
 </head>
 <body>
-<div id="app">
-  <header>
-    <div class="brand" id="brand">ORBIT</div>
-    <h1>Find <span class="gold">1 → 40</span> in order</h1>
-  </header>
-  <div id="hud">
-    <div><b id="next" class="gold">1</b><span>Next</span></div>
-    <div><b id="time">90.0</b><span>Seconds</span></div>
-    <div><b id="best">0</b><span>Today's best</span></div>
-  </div>
-  <div id="stage"><canvas id="c" aria-label="Rotating number rings"></canvas></div>
-  <footer>
-    <button id="scoresBtn">Scores</button>
-    <button id="startBtn" class="primary">Start</button>
-  </footer>
-</div>
-
-<div class="overlay" id="result"><div class="card">
-  <h2 id="rTitle"></h2>
-  <div class="big" id="rScore"></div>
-  <p id="rText"></p>
-  <div class="row"><button id="rScores">Scores</button><button id="rAgain" class="primary">Play again</button></div>
-</div></div>
-
-<div class="overlay" id="pause"><div class="card">
-  <h2>Paused</h2><p>The timer is stopped.</p>
-  <div class="row"><button id="resumeBtn" class="primary">Resume</button></div>
-</div></div>
-
-<div class="overlay" id="scores"><div class="card">
-  <h2>Daily scores</h2>
-  <div class="stats">
-    <div><b id="sStreak">0</b><span>Day streak</span></div>
-    <div><b id="sBest">0</b><span>All-time best</span></div>
-    <div><b id="sFast">–</b><span>Fastest 40</span></div>
-  </div>
-  <div id="chart"></div>
-  <div class="axis"><span>14 days ago</span><span>Today</span></div>
-  <table><thead><tr><th>Date</th><th>Best</th><th>Time</th><th>Plays</th></tr></thead><tbody id="rows"></tbody></table>
-  <div class="row"><button id="closeScores">Close</button></div>
-</div></div>
-
+<canvas id="c" aria-label="Orbit. Tap to start, hold to see daily scores."></canvas>
 <script>
 (function(){
 "use strict";
@@ -97,12 +27,11 @@ var RINGS = [
   {count:5,  r:90,  speed:-0.110, jitter:3},
   {count:3,  r:32,  speed:-0.110, jitter:0}
 ];
-var $ = function(id){ return document.getElementById(id); };
-var cv = $("c"), ctx = cv.getContext("2d");
-var nums = [], state = "idle", next = 1, mistakes = 0;
-var elapsed = 0, spin = 0, last = null, size = 0, scale = 1, lastHit = null, runDay = "";
-var memory = {};
-var rand = Math.random;
+var cv = document.getElementById("c"), ctx = cv.getContext("2d");
+var nums = [], state = "idle", next = 1;
+var elapsed = 0, spin = 0, last = null, size = 0, scale = 1, runDay = "";
+var memory = {}, rand = Math.random, holdTimer = null, doneAt = 0;
+var FONT = "px Inter,-apple-system,'Segoe UI',Roboto,sans-serif";
 
 /* ---------- storage ---------- */
 function load(){
@@ -126,7 +55,6 @@ function record(){
   memory[runDay] = d; save();
   return {newBest:newBest};
 }
-function todayBest(){ var d = load()[dayKey(new Date())]; return d ? d.best : 0; }
 function streak(){
   var i = memory[dayKey(daysAgo(0))] ? 0 : 1, n = 0;
   while (memory[dayKey(daysAgo(i))]) { n++; i++; }
@@ -161,8 +89,7 @@ function deal(day){
       nums.push({
         v: values[k++], ring: ri,
         a: off + n*TAU/ring.count,
-        r: ring.r + (rand()*2-1)*ring.jitter,
-        bad: 0, pop: 0
+        r: ring.r + (rand()*2-1)*ring.jitter
       });
     }
   });
@@ -172,168 +99,144 @@ function pos(n){
   return {x: Math.cos(a)*n.r, y: Math.sin(a)*n.r};
 }
 function resize(){
-  var st = $("stage");
-  size = Math.max(200, Math.min(st.clientWidth, st.clientHeight, 760));
+  size = Math.max(200, Math.min(window.innerWidth - 8, window.innerHeight - 8, 900));
   var dpr = window.devicePixelRatio || 1;
   cv.style.width = cv.style.height = size + "px";
   cv.width = cv.height = Math.round(size*dpr);
-  scale = size / 820;
+  scale = size / 830;
 }
+
+/* ---------- drawing ---------- */
 function circle(r, color, width){
   ctx.beginPath(); ctx.arc(0,0,r,0,TAU); ctx.strokeStyle=color; ctx.lineWidth=width; ctx.stroke();
+}
+function text(t, x, y, px, weight, color){
+  ctx.font = weight + " " + px + FONT; ctx.fillStyle = color; ctx.fillText(t, x, y);
+}
+function silver(a, b){
+  var g = ctx.createLinearGradient(-400,-400,400,400);
+  g.addColorStop(0,a); g.addColorStop(.5,b); g.addColorStop(1,a);
+  return g;
+}
+function drawResult(){
+  var score = next - 1;
+  text(score === GOAL ? elapsed.toFixed(1) + "s" : score, 0, 0, 150, 200, "#d9dde3");
+}
+function drawScores(){
+  var keys = Object.keys(load()).sort().reverse().slice(0,7);
+  if (!keys.length){ text("–", 0, 0, 90, 200, "#5d636d"); return; }
+  var top = -(keys.length-1)*29 - 28;
+  keys.forEach(function(k, i){
+    var d = memory[k], y = top + i*58;
+    var date = new Date(k + "T12:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short"});
+    ctx.textAlign = "left"; text(date, -175, y, 30, 400, "#8a909a");
+    ctx.textAlign = "right";
+    text(d.time === null ? d.best : Number(d.time).toFixed(1) + "s", 175, y, 34, 600, "#d9dde3");
+  });
+  ctx.textAlign = "center";
+  text("streak " + streak(), 0, top + keys.length*58 + 14, 24, 400, "#5d636d");
 }
 function draw(){
   var dpr = cv.width / size;
   ctx.setTransform(1,0,0,1,0,0); ctx.clearRect(0,0,cv.width,cv.height);
   ctx.setTransform(dpr*scale,0,0,dpr*scale,cv.width/2,cv.height/2);
+  ctx.textAlign="center"; ctx.textBaseline="middle";
 
-  ctx.beginPath(); ctx.arc(0,0,400,0,TAU); ctx.fillStyle="rgba(255,255,255,.025)"; ctx.fill();
-  circle(308,"rgba(255,255,255,.17)",2.5);
-  circle(213,"rgba(255,255,255,.17)",2.5);
-  circle(400,"rgba(255,255,255,.09)",7);
+  var glass = ctx.createRadialGradient(-120,-160,20,0,0,400);
+  glass.addColorStop(0,"#17191d"); glass.addColorStop(1,"#07080a");
+  ctx.beginPath(); ctx.arc(0,0,400,0,TAU); ctx.fillStyle=glass; ctx.fill();
+  if (state !== "scores" && state !== "done"){
+    circle(308,"rgba(201,206,214,.13)",1.5);
+    circle(213,"rgba(201,206,214,.13)",1.5);
+  }
+  circle(400,"#16181c",5);
 
-  var left = Math.max(0, 1 - elapsed/LIMIT);
+  var left = state === "done" || state === "scores" ? 0 : Math.max(0, 1 - elapsed/LIMIT);
   if (left > 0){
-    var start = -Math.PI/2, tip = start + left*TAU*0.995;
+    var start = -Math.PI/2, tip = start + left*TAU;
     ctx.save();
-    ctx.shadowColor = "#f4c542"; ctx.shadowBlur = 16;
+    ctx.shadowColor = "rgba(217,221,227,.55)"; ctx.shadowBlur = 10*dpr;
     ctx.lineCap = "round";
     ctx.beginPath(); ctx.arc(0,0,400,start,tip);
-    ctx.strokeStyle = left < 0.17 ? "#ff6b4a" : "#f4c542"; ctx.lineWidth = 7; ctx.stroke();
-    ctx.beginPath(); ctx.arc(Math.cos(tip)*400, Math.sin(tip)*400, 10, 0, TAU);
-    ctx.fillStyle = "#ffe9a3"; ctx.fill();
+    ctx.strokeStyle = silver("#f4f6f9","#737a85"); ctx.lineWidth = 5; ctx.stroke();
+    if (state !== "idle"){
+      ctx.beginPath(); ctx.arc(Math.cos(tip)*400, Math.sin(tip)*400, 8, 0, TAU);
+      ctx.fillStyle = "#f4f6f9"; ctx.fill();
+    }
     ctx.restore();
   }
 
-  ctx.textAlign="center"; ctx.textBaseline="middle";
-  var now = performance.now();
-  if (state === "idle" || state === "paused"){
-    ctx.font = "700 34px Inter,-apple-system,'Segoe UI',Roboto,sans-serif";
-    ctx.fillStyle = "#8b8e97";
-    ctx.fillText(state === "idle" ? "Press Start" : "Paused", 0, 0);
-    return;
+  if (state === "done") drawResult();
+  else if (state === "scores") drawScores();
+  else if (state === "playing"){
+    nums.forEach(function(n){
+      var p = pos(n);
+      text(n.v, p.x, p.y+2, 37, 600, "#d9dde3");
+    });
   }
-  nums.forEach(function(n){
-    var p = pos(n), pop = Math.max(0, 1-(now-n.pop)/260), bad = Math.max(0, 1-(now-n.bad)/380);
-    var fs = 37 + pop*10;
-    ctx.font = "700 " + fs + "px Inter,-apple-system,'Segoe UI',Roboto,sans-serif";
-    if (bad > 0){
-      ctx.beginPath(); ctx.arc(p.x,p.y,30,0,TAU); ctx.fillStyle="rgba(255,70,70,"+(bad*0.65)+")"; ctx.fill();
-      p.x += Math.sin(now/22)*5*bad;
-    }
-    ctx.fillStyle = "#fafafa";
-    ctx.fillText(n.v, p.x, p.y+2);
-  });
 }
 
 /* ---------- game ---------- */
-function hud(){
-  $("next").textContent = next > GOAL ? "✓" : next;
-  $("time").textContent = Math.max(0, LIMIT-elapsed).toFixed(1);
-  $("best").textContent = Math.max(todayBest(), 0);
-}
-function showDate(){
-  $("brand").textContent = "ORBIT · " + new Date().toLocaleDateString("en-GB",{day:"numeric",month:"short"}).toUpperCase();
-}
-function hide(){ ["result","pause","scores"].forEach(function(i){ $(i).classList.remove("show"); }); }
 function start(){
-  if (state === "playing" || state === "paused") record();
-  hide(); runDay = dayKey(new Date()); deal(runDay); showDate();
-  next = 1; mistakes = 0; elapsed = 0; spin = 0; last = null; lastHit = null;
-  state = "playing"; $("startBtn").textContent = "Restart"; hud();
+  runDay = dayKey(new Date()); deal(runDay);
+  next = 1; elapsed = 0; spin = 0; last = null; state = "playing";
 }
-function finish(){
-  state = "done";
-  var score = next-1, r = record();
-  $("rTitle").textContent = score === GOAL ? "All 40 found" : "Time's up";
-  $("rScore").textContent = score === GOAL ? elapsed.toFixed(1)+"s" : score + " / 40";
-  $("rText").textContent = (r.newBest ? "New best for today. " : "") + "Wrong taps: " + mistakes + ".";
-  $("startBtn").textContent = "Start"; hud();
-  $("result").classList.add("show");
-}
-function tap(e){
-  e.preventDefault();
-  if (state !== "playing") return;
-  var b = cv.getBoundingClientRect();
-  var x = (e.clientX - b.left - b.width/2)/scale, y = (e.clientY - b.top - b.height/2)/scale;
+function finish(){ state = "done"; doneAt = performance.now(); record(); }
+function idle(){ state = "idle"; next = 1; elapsed = 0; }
+// Silent on purpose: right or wrong, nothing on screen reacts to a tap
+function pick(x, y){
   var hit = null, bd = 46*46;
   nums.forEach(function(n){
     var p = pos(n), d = (p.x-x)*(p.x-x) + (p.y-y)*(p.y-y);
     if (d < bd){ bd = d; hit = n; }
   });
-  if (!hit) return;
-  // ignore an accidental double tap on the number just confirmed
-  if (hit === lastHit && performance.now() - hit.pop < 500) return;
-  if (hit.v === next){
-    hit.pop = performance.now(); lastHit = hit; next++;
-    if (navigator.vibrate) navigator.vibrate(12);
-    if (next > GOAL) finish(); else hud();
-  } else {
-    hit.bad = performance.now(); mistakes++;
-    if (navigator.vibrate) navigator.vibrate([30,40,30]);
-  }
+  if (hit && hit.v === next && ++next > GOAL) finish();
 }
-function pause(){ if (state === "playing"){ state = "paused"; $("pause").classList.add("show"); } }
-function showScores(){
-  pause(); hide(); load();
-  var keys = Object.keys(memory).sort().reverse();
-  var best = 0, fast = null;
-  keys.forEach(function(k){
-    var d = memory[k]; best = Math.max(best,d.best);
-    if (d.time !== null && (fast === null || d.time < fast)) fast = d.time;
-  });
-  $("sStreak").textContent = streak();
-  $("sBest").textContent = best;
-  $("sFast").textContent = fast === null ? "–" : fast.toFixed(1)+"s";
-  var chart = $("chart"); chart.innerHTML = "";
-  for (var i=13;i>=0;i--){
-    var k = dayKey(daysAgo(i)), d = memory[k], bar = document.createElement("div");
-    bar.style.height = d ? Math.max(4, d.best/GOAL*100)+"%" : "3px";
-    if (!d) bar.className = "empty";
-    bar.title = k + ": " + (d ? d.best : "not played");
-    chart.appendChild(bar);
-  }
-  var body = $("rows"); body.innerHTML = "";
-  keys.forEach(function(k){
-    var d = memory[k], tr = document.createElement("tr");
-    [k === dayKey(new Date()) ? "Today" : k, d.best+"/40", d.time === null ? "–" : Number(d.time).toFixed(1)+"s", d.plays].forEach(function(v){
-      var td = document.createElement("td"); td.textContent = v; tr.appendChild(td);
-    });
-    body.appendChild(tr);
-  });
-  if (!keys.length) body.innerHTML = '<tr><td colspan="4">No scores yet. Play a round.</td></tr>';
-  $("scores").classList.add("show");
+function cancelHold(){ clearTimeout(holdTimer); holdTimer = null; }
+function down(e){
+  e.preventDefault();
+  if (e.button > 0) return;
+  var b = cv.getBoundingClientRect();
+  var x = (e.clientX - b.left - b.width/2)/scale, y = (e.clientY - b.top - b.height/2)/scale;
+  if (state === "playing"){ pick(x, y); return; }
+  if (x*x + y*y > 415*415) return;
+  cancelHold();
+  if (state === "paused" || state === "scores") { if (state === "paused"){ last = null; state = "playing"; } else idle(); return; }
+  // idle or done: short tap acts on release, holding opens the scores
+  holdTimer = setTimeout(function(){ holdTimer = null; state = "scores"; }, 550);
 }
-function closeScores(){ hide(); if (state === "paused") $("pause").classList.add("show"); }
-
+function up(){
+  if (holdTimer === null) return;
+  cancelHold();
+  if (state === "idle") start();
+  else if (state === "done" && performance.now() - doneAt > 700) idle();
+}
 function frame(t){
   var dt = last === null ? 0 : Math.max(0,(t-last)/1000);
   last = t;
-  if (state !== "paused") spin += Math.min(dt, 0.1);
   if (state === "playing"){
+    spin += Math.min(dt, 0.1);
     elapsed += dt;
     if (elapsed >= LIMIT){ elapsed = LIMIT; finish(); }
-    else $("time").textContent = (LIMIT-elapsed).toFixed(1);
   }
   draw();
   requestAnimationFrame(frame);
 }
 
-cv.addEventListener("pointerdown", tap);
-$("startBtn").onclick = start;
-$("rAgain").onclick = start;
-$("scoresBtn").onclick = showScores;
-$("rScores").onclick = showScores;
-$("closeScores").onclick = closeScores;
-$("resumeBtn").onclick = function(){ hide(); last = null; state = "playing"; };
-document.addEventListener("visibilitychange", function(){ if (document.hidden) pause(); else { last = null; showDate(); hud(); } });
+cv.addEventListener("pointerdown", down);
+cv.addEventListener("pointerup", up);
+cv.addEventListener("pointercancel", cancelHold);
+document.addEventListener("contextmenu", function(e){ e.preventDefault(); });
+document.addEventListener("visibilitychange", function(){
+  if (document.hidden){ cancelHold(); if (state === "playing") state = "paused"; } else last = null;
+});
 // Closing the page mid-run still saves what was reached
 window.addEventListener("pagehide", function(){
-  if (state === "playing" || state === "paused"){ record(); state = "idle"; next = 1; elapsed = 0; hide(); $("startBtn").textContent = "Start"; hud(); }
+  if (state === "playing" || state === "paused"){ record(); idle(); }
 });
 window.addEventListener("resize", resize);
 
-showDate(); resize(); hud(); requestAnimationFrame(frame);
+resize(); requestAnimationFrame(frame);
 })();
 </script>
 </body>
