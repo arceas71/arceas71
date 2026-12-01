@@ -10,10 +10,26 @@
 html,body{width:100%;height:100%;overflow:hidden;background:#000;user-select:none;-webkit-user-select:none;-webkit-touch-callout:none}
 body{position:fixed;display:flex;align-items:center;justify-content:center}
 canvas{display:block;touch-action:none;cursor:pointer}
+#dock{position:fixed;top:max(10px,env(safe-area-inset-top));right:max(10px,env(safe-area-inset-right));display:flex;gap:8px;z-index:5}
+#dock button{width:42px;height:42px;border-radius:50%;border:1px solid rgba(201,206,214,.22);background:#07080a;color:#d9dde3;display:flex;align-items:center;justify-content:center;cursor:pointer;touch-action:manipulation;padding:0}
+#dock button:active{background:#17191d}
+#mm .x{display:none}
+#mm.muted{color:#5d636d}
+#mm.muted .x{display:inline}
+#mm.muted .w{display:none}
+#ml{position:fixed;top:max(18px,calc(env(safe-area-inset-top) + 8px));left:max(12px,env(safe-area-inset-left));max-width:calc(100vw - 120px);font:400 13px/1.3 Inter,-apple-system,"Segoe UI",Roboto,sans-serif;color:#8a909a;opacity:0;transition:opacity .6s;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;z-index:5}
+#ml.show{opacity:1}
+#sp{position:fixed;right:0;bottom:0;width:300px;height:80px;opacity:0;pointer-events:none;z-index:-1}
 </style>
 </head>
 <body>
 <canvas id="c" aria-label="Orbit. Tap to start, hold to see daily scores."></canvas>
+<div id="ml" aria-live="polite"></div>
+<div id="dock">
+  <button id="mm" type="button" aria-label="Mute music" aria-pressed="false"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M3 9v6h4l5 4V5L7 9H3z"/><path class="w" d="M15 8.5a5 5 0 0 1 0 7M17.5 6a8.5 8.5 0 0 1 0 12" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/><path class="x" d="M15.5 9.5l5 5M20.5 9.5l-5 5" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round"/></svg></button>
+  <button id="mn" type="button" aria-label="Next song"><svg viewBox="0 0 24 24" width="20" height="20" fill="currentColor" aria-hidden="true"><path d="M5 5l9 7-9 7zM16 5h3v14h-3z"/></svg></button>
+</div>
+<div id="sp"><div id="spEmbed"></div></div>
 <script>
 (function(){
 "use strict";
@@ -180,6 +196,7 @@ function draw(){
 function start(){
   runDay = dayKey(new Date()); deal(runDay);
   next = 1; elapsed = 0; spin = 0; last = null; state = "playing";
+  musicStart();
 }
 function finish(){ state = "done"; doneAt = performance.now(); record(); }
 function idle(){ state = "idle"; next = 1; elapsed = 0; }
@@ -222,6 +239,111 @@ function frame(t){
   draw();
   requestAnimationFrame(frame);
 }
+
+/* ---------- music ---------- */
+// Spotify embed player. Log in to Spotify in this browser for full songs; otherwise Spotify plays 30s previews.
+var TRACKS = [
+  {id:"6VK8OMA2FhX4KoS3QCH7rL", name:"Aria Math – C418"},
+  {id:"4CprMw8YzWNAuUg7hchwnB", name:"Les (Instrumental) – Fironn"},
+  {id:"6rmYgENnYD0oiHdOToRk46", name:"Roi (Instrumental Super Slowed) – Mckyyy"},
+  {id:"1miBMMwRKSCL6RItKHbXuR", name:"3 am walk (Slowed & Reverb) – daniel.mp3"},
+  {id:"7BweTrvwLUIPWpBpUmpO2g", name:"Dark Beach (Slowed) – Pastel Ghost"},
+  {id:"4WG3mAQIGHQJalK922wAiG", name:"Memory Reboot (Slowed) – VØJ, Narvent"},
+  {id:"35DN4PTg8APLJlgXdc2Qeu", name:"SimpsonWave1995 (Slowed + Reverbed) – FrankJavCee"},
+  {id:"4WmB04GBqS4xPMYN9dHgBw", name:"Day One (Interstellar Theme) – Hans Zimmer"},
+  {id:"5wjudHcXoGo0ws7UyqRgOm", name:"silent nights – ByErik"},
+  {id:"40iDbkPRNNpACrwoCuyRtk", name:"Interlinked (Slowed) – Lonely Lies, GOLDKID$"},
+  {id:"59m3XWUMv5KwIIjklJocuh", name:"Shattered Memories (Slowed) – Navjaxx, VXLLAIN"},
+  {id:"5S1lgZ2W2ktAWG0ibHfdlq", name:"One Thing – Roa"},
+  {id:"25kj8hK0axO5hZTa3KRYeZ", name:"Tera – Xomu"},
+  {id:"1m61ShlLVf8wkfyUoD6hM0", name:"Vacaciones – Mike Leite"},
+  {id:"5XtsfMFmpM401S6dbVaOQw", name:"The Lost Soul Down (Slowed & Reverb) – NBSPLV"},
+  {id:"1gCpf5jhAqegPJeXG0BCn5", name:"i love u. (Slowed + Reverb) – wiv"},
+  {id:"2DgL722jfzULRS4tGo5OEq", name:"Distant Echoes – VXLLAIN, VØJ, Narvent"},
+  {id:"2Cth7A4QBlO2OlDdUwigPz", name:"Winter Memories (Slowed + Reverb) – VØJ, ATSMXN"},
+  {id:"6BoBNaJiV37EEVpT3aqfmU", name:"Stay with me – Lowx, Høld"}
+];
+var queue = [], qi = 0, player = null, playerReady = false, musicStarted = false, advancing = false, labelTimer = null;
+var MUTE_KEY = "orbit_muted_v1", muted = false, songPaused = true;
+try { muted = localStorage.getItem(MUTE_KEY) === "1"; } catch(e){}
+var btnNext = document.getElementById("mn"), btnMute = document.getElementById("mm"), labelEl = document.getElementById("ml");
+function syncMute(){
+  btnMute.classList.toggle("muted", muted);
+  btnMute.setAttribute("aria-pressed", muted ? "true" : "false");
+  btnMute.setAttribute("aria-label", muted ? "Unmute music" : "Mute music");
+}
+
+function reshuffle(avoid){
+  queue = TRACKS.map(function(t, i){ return i; });
+  for (var i=queue.length-1;i>0;i--){ var j=Math.floor(Math.random()*(i+1)), t=queue[i]; queue[i]=queue[j]; queue[j]=t; }
+  if (avoid !== undefined && queue.length > 1 && queue[0] === avoid){ var s=queue[0]; queue[0]=queue[1]; queue[1]=s; }
+  qi = 0;
+}
+function currentTrack(){ return TRACKS[queue[qi]]; }
+function showLabel(name){
+  labelEl.textContent = name; labelEl.classList.add("show");
+  clearTimeout(labelTimer); labelTimer = setTimeout(function(){ labelEl.classList.remove("show"); }, 3500);
+}
+function loadCurrent(autoplay){
+  var t = currentTrack();
+  showLabel(t.name);
+  if (!playerReady) return;
+  advancing = true;
+  player.loadUri("spotify:track:" + t.id);
+  setTimeout(function(){ try { autoplay ? player.play() : player.pause(); } catch(e){} }, 500);
+  setTimeout(function(){ advancing = false; }, 2500);
+}
+function nextTrack(){
+  var last = queue[qi];
+  if (++qi >= queue.length) reshuffle(last);
+  loadCurrent(!muted);
+}
+function onPlayback(e){
+  var d = e && e.data;
+  if (!d) return;
+  songPaused = !!d.isPaused;
+  if (advancing) return;
+  // Finished (full song or the 30s preview): move on
+  if (d.duration > 0 && d.position >= d.duration - 400){ advancing = true; nextTrack(); }
+}
+function initPlayer(){
+  window.onSpotifyIframeApiReady = function(api){
+    api.createController(document.getElementById("spEmbed"), {uri:"spotify:track:" + currentTrack().id, width:300, height:80}, function(c){
+      player = c; playerReady = true;
+      c.addListener("playback_update", onPlayback);
+      if (!muted) setTimeout(function(){ try { c.play(); } catch(e){} }, 500);
+    });
+  };
+  var s = document.createElement("script");
+  s.src = "https://open.spotify.com/embed/iframe-api/v1"; s.async = true;
+  s.onerror = function(){ btnNext.hidden = true; };
+  document.body.appendChild(s);
+}
+// The first tap that starts a run also starts the music, so the browser allows sound
+function musicStart(){
+  if (musicStarted) return;
+  musicStarted = true;
+  if (!queue.length) reshuffle();
+  showLabel(currentTrack().name);
+  initPlayer();
+}
+// The Spotify embed has no volume control, so mute pauses the song and unmute carries on
+btnMute.addEventListener("click", function(){
+  muted = !muted; syncMute();
+  try { localStorage.setItem(MUTE_KEY, muted ? "1" : "0"); } catch(e){}
+  if (!musicStarted){ if (!muted) musicStart(); return; }
+  if (!playerReady) return;
+  try {
+    if (muted){ if (!songPaused) player.pause(); }
+    else if (songPaused) player.togglePlay();
+  } catch(e){}
+});
+btnNext.addEventListener("click", function(){
+  if (!queue.length) reshuffle();
+  if (!musicStarted){ musicStart(); return; }
+  nextTrack();
+});
+syncMute();
 
 cv.addEventListener("pointerdown", down);
 cv.addEventListener("pointerup", up);
