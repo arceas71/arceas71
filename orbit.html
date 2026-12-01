@@ -78,7 +78,7 @@ function streak(){
 }
 
 /* ---------- board ---------- */
-// Seeded random: the same date always deals the same pattern
+// Seeded random: the same seed deals the same pattern (each run now gets its own fresh seed)
 function seeded(text){
   var h = 2166136261;
   for (var i=0;i<text.length;i++){ h ^= text.charCodeAt(i); h = Math.imul(h, 16777619); }
@@ -193,11 +193,11 @@ function draw(){
     var now = performance.now();
     pings = pings.filter(function(g){ return now - g.t < 600; });
     pings.forEach(function(g){
-      var k = (now - g.t) / 600, p = pos(g.n), a = 0.32 * (1 - k) * (1 - k), rad = 30 + 26*k;
+      var k = (now - g.t) / 600, p = pos(g.n), a = 0.75 * (1 - k), rad = 30 + 26*k;
       var c = g.ok ? "217,221,227" : "229,72,77";
       var cloud = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, rad);
       cloud.addColorStop(0, "rgba(" + c + "," + a.toFixed(3) + ")");
-      cloud.addColorStop(.55, "rgba(" + c + "," + (a*0.45).toFixed(3) + ")");
+      cloud.addColorStop(.55, "rgba(" + c + "," + (a*0.6).toFixed(3) + ")");
       cloud.addColorStop(1, "rgba(" + c + ",0)");
       ctx.beginPath(); ctx.arc(p.x, p.y, rad, 0, TAU);
       ctx.fillStyle = cloud; ctx.fill();
@@ -207,7 +207,7 @@ function draw(){
 
 /* ---------- game ---------- */
 function start(){
-  runDay = dayKey(new Date()); deal(runDay);
+  runDay = dayKey(new Date()); deal(runDay + "-" + Date.now() + "-" + Math.random());
   next = 1; elapsed = 0; spin = 0; last = null; state = "playing"; pings = [];
   musicStart();
 }
