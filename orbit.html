@@ -270,7 +270,8 @@ function onYtState(e){
   try { var d = yt.getVideoData(); if (d && d.title) showLabel(d.title); } catch(err){}
 }
 // A video that can't be embedded or was removed: skip it (stop if the whole list fails)
-function onYtError(){
+function onYtError(e){
+  showLabel("YouTube error " + (e && e.data) + ", skipping");
   var n = 0;
   try { n = yt.getPlaylist().length; } catch(e){}
   if (++errStreak > (n || 20)) return;
