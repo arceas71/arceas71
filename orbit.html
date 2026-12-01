@@ -301,7 +301,7 @@ var TRACKS = [
   {id:"2Cth7A4QBlO2OlDdUwigPz", name:"Winter Memories (Slowed + Reverb) – VØJ, ATSMXN"},
   {id:"6BoBNaJiV37EEVpT3aqfmU", name:"Stay with me – Lowx, Høld"}
 ];
-var queue = [], qi = 0, player = null, playerReady = false, musicStarted = false, advancing = false, labelTimer = null;
+var wantPlay = false, queue = [], qi = 0, player = null, playerReady = false, musicStarted = false, advancing = false, labelTimer = null;
 var MUTE_KEY = "orbit_muted_v1", muted = false, songPaused = true;
 try { muted = localStorage.getItem(MUTE_KEY) === "1"; } catch(e){}
 var btnNext = document.getElementById("mn"), btnMute = document.getElementById("mm"), labelEl = document.getElementById("ml");
@@ -328,8 +328,8 @@ function loadCurrent(autoplay){
   if (!playerReady) return;
   advancing = true;
   player.loadUri("spotify:track:" + t.id);
-  setTimeout(function(){ try { autoplay ? player.play() : player.pause(); } catch(e){} }, 500);
-  setTimeout(function(){ advancing = false; }, 2500);
+  try { autoplay ? player.play() : player.pause(); } catch(e){}
+  setTimeout(function(){ advancing = false; }, 1500);
 }
 function nextTrack(){
   var last = queue[qi];
@@ -341,15 +341,19 @@ function onPlayback(e){
   if (!d) return;
   songPaused = !!d.isPaused;
   if (advancing) return;
+  // Game pause must not stop the music: only mute may pause the song
+  if (songPaused && musicStarted && !muted && d.position < d.duration - 400){ try { player.play(); } catch(e){} return; }
   // Finished (full song or the 30s preview): move on
   if (d.duration > 0 && d.position >= d.duration - 400){ advancing = true; nextTrack(); }
 }
+var playerInit = false;
 function initPlayer(){
+  playerInit = true;
   window.onSpotifyIframeApiReady = function(api){
     api.createController(document.getElementById("spEmbed"), {uri:"spotify:track:" + currentTrack().id, width:300, height:80}, function(c){
       player = c; playerReady = true;
       c.addListener("playback_update", onPlayback);
-      if (!muted) setTimeout(function(){ try { c.play(); } catch(e){} }, 500);
+      if (wantPlay && !muted) { try { c.play(); } catch(e){} }
     });
   };
   var s = document.createElement("script");
@@ -360,10 +364,11 @@ function initPlayer(){
 // The first tap that starts a run also starts the music, so the browser allows sound
 function musicStart(){
   if (musicStarted) return;
-  musicStarted = true;
+  musicStarted = true; wantPlay = true;
   if (!queue.length) reshuffle();
   showLabel(currentTrack().name);
-  initPlayer();
+  if (playerReady){ if (!muted) { try { player.play(); } catch(e){} } }
+  else if (!playerInit) initPlayer();
 }
 // The Spotify embed has no volume control, so mute pauses the song and unmute carries on
 btnMute.addEventListener("click", function(){
@@ -382,6 +387,9 @@ btnNext.addEventListener("click", function(){
   nextTrack();
 });
 syncMute();
+// Load the player up front so the first tap can play with no gap
+if (!queue.length) reshuffle();
+initPlayer();
 
 cv.addEventListener("pointerdown", down);
 cv.addEventListener("pointerup", up);
