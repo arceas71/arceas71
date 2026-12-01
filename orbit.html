@@ -189,12 +189,12 @@ function draw(){
       var p = pos(n);
       text(n.v, p.x, p.y+2, 37, 600, "#d9dde3");
     });
-    // Tap indicator: a soft see-through cloud that spreads and fades on the tapped number (silver = right, red = wrong)
+    // Tap indicator: a soft see-through cloud that spreads and fades on the tapped number (bright silver = right, dull slate grey = wrong)
     var now = performance.now();
     pings = pings.filter(function(g){ return now - g.t < 600; });
     pings.forEach(function(g){
       var k = (now - g.t) / 600, p = pos(g.n), a = 0.75 * (1 - k), rad = 30 + 26*k;
-      var c = g.ok ? "217,221,227" : "229,72,77";
+      var c = g.ok ? "244,246,249" : "93,99,109";
       var cloud = ctx.createRadialGradient(p.x, p.y, 0, p.x, p.y, rad);
       cloud.addColorStop(0, "rgba(" + c + "," + a.toFixed(3) + ")");
       cloud.addColorStop(.55, "rgba(" + c + "," + (a*0.6).toFixed(3) + ")");
