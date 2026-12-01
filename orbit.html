@@ -46,7 +46,7 @@ var RINGS = [
 var cv = document.getElementById("c"), ctx = cv.getContext("2d");
 var nums = [], state = "idle", next = 1;
 var elapsed = 0, spin = 0, last = null, size = 0, scale = 1, runDay = "";
-var memory = {}, rand = Math.random, holdTimer = null, doneAt = 0;
+var memory = {}, rand = Math.random, holdTimer = null, doneAt = 0, pings = [];
 var FONT = "px Inter,-apple-system,'Segoe UI',Roboto,sans-serif";
 
 /* ---------- storage ---------- */
@@ -189,25 +189,36 @@ function draw(){
       var p = pos(n);
       text(n.v, p.x, p.y+2, 37, 600, "#d9dde3");
     });
+    // Tap indicator: a ring that grows and fades on the tapped number (silver = right, red = wrong)
+    var now = performance.now();
+    pings = pings.filter(function(g){ return now - g.t < 450; });
+    pings.forEach(function(g){
+      var k = (now - g.t) / 450, p = pos(g.n);
+      ctx.beginPath(); ctx.arc(p.x, p.y, 24 + 22*k, 0, TAU);
+      ctx.strokeStyle = g.ok ? "rgba(244,246,249," + (1-k).toFixed(2) + ")" : "rgba(229,72,77," + (1-k).toFixed(2) + ")";
+      ctx.lineWidth = 3; ctx.stroke();
+    });
   }
 }
 
 /* ---------- game ---------- */
 function start(){
   runDay = dayKey(new Date()); deal(runDay);
-  next = 1; elapsed = 0; spin = 0; last = null; state = "playing";
+  next = 1; elapsed = 0; spin = 0; last = null; state = "playing"; pings = [];
   musicStart();
 }
 function finish(){ state = "done"; doneAt = performance.now(); record(); }
 function idle(){ state = "idle"; next = 1; elapsed = 0; }
-// Silent on purpose: right or wrong, nothing on screen reacts to a tap
+// Right or wrong, the tapped number gets a brief ring (see draw)
 function pick(x, y){
   var hit = null, bd = 46*46;
   nums.forEach(function(n){
     var p = pos(n), d = (p.x-x)*(p.x-x) + (p.y-y)*(p.y-y);
     if (d < bd){ bd = d; hit = n; }
   });
-  if (hit && hit.v === next && ++next > GOAL) finish();
+  if (!hit) return;
+  pings.push({n:hit, t:performance.now(), ok:hit.v === next});
+  if (hit.v === next && ++next > GOAL) finish();
 }
 function cancelHold(){ clearTimeout(holdTimer); holdTimer = null; }
 function down(e){
