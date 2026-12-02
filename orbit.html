@@ -243,8 +243,8 @@ function ringArc(f, head){
   }
 }
 function drawTimer(){
+  if (state === "scores"){ drawWeek(); return; }
   circle(400,"rgba(201,206,214,.09)",5);
-  if (state === "scores") return;
   if (state === "done"){
     var k = reduce ? 1 : ease((performance.now() - doneAt)/1100);
     ringArc(Math.min(1, (next-1)/GOAL) * k, true);
@@ -342,27 +342,54 @@ function drawResult(){
   text("tap to play again", 0, 200, 26, 400, SLATE); ctx.globalAlpha = 1;
 }
 
-// Daily scores: the last seven days, today first
-function drawScores(){
-  var keys = Object.keys(load()).sort().reverse().slice(0,7), today = dayKey(new Date());
-  if (!keys.length){
-    text("–", 0, -14, 90, 200, SLATE);
-    text("finish a run to start your streak", 0, 66, 26, 400, SLATE);
-    return;
+// Daily scores: the last seven days as seven arcs around the board, with the streak in the middle
+var scoresAt = 0, weekDays = [], streakNow = 0;
+function openScores(){
+  load(); streakNow = streak(); scoresAt = performance.now(); weekDays = [];
+  for (var i=6;i>=0;i--){
+    var d = daysAgo(i), r = memory[dayKey(d)] || null;
+    weekDays.push({
+      label: i === 0 ? "today" : d.toLocaleDateString("en-GB",{weekday:"short"}),
+      rec: r, frac: r ? Math.min(1, r.best/GOAL) : 0,
+      value: r ? (r.time !== null ? Number(r.time).toFixed(1) + "s" : String(r.best)) : "–"
+    });
   }
-  var step = 58, top = -(keys.length-1)*step/2 - 18;
-  keys.forEach(function(k, i){
-    var d = memory[k], y = top + i*step, now = k === today, cleared = d.time !== null;
-    var date = now ? "today" : new Date(k + "T12:00:00").toLocaleDateString("en-GB",{day:"numeric",month:"short"});
-    ctx.textAlign = "left"; text(date, -180, y, 30, now ? 500 : 400, now ? SILVER : STEEL);
-    ctx.textAlign = "right"; text(cleared ? Number(d.time).toFixed(1) + "s" : d.best, 180, y, 34, 600, cleared ? "#f4f6f9" : SILVER);
-    if (i < keys.length-1){
-      ctx.beginPath(); ctx.moveTo(-180, y + step/2); ctx.lineTo(180, y + step/2);
-      ctx.strokeStyle = "rgba(201,206,214,.07)"; ctx.lineWidth = 1.2; ctx.stroke();
+  state = "scores";
+}
+// Each day is an arc that fills to how far you got that day (a full clear is brighter); today wears the comet head
+function drawWeek(){
+  var age = performance.now() - scoresAt, span = TAU/7, gap = 0.1;
+  ctx.save(); ctx.lineCap = "round";
+  weekDays.forEach(function(d, i){
+    var s = -Math.PI/2 + i*span + gap/2, e = s + span - gap;
+    ctx.beginPath(); ctx.arc(0,0,400,s,e); ctx.strokeStyle = "rgba(201,206,214,.15)"; ctx.lineWidth = 5; ctx.stroke();
+    var f = d.frac * (reduce ? 1 : ease((age - i*90)/600));
+    if (f < 0.004) return;
+    var fe = s + (e - s)*f, full = d.frac >= 1, today = i === 6;
+    ctx.beginPath(); ctx.arc(0,0,400,s,fe);
+    ctx.strokeStyle = "rgba(217,221,227," + (full ? .12 : .06) + ")"; ctx.lineWidth = 14; ctx.stroke();
+    ctx.strokeStyle = full || today ? "#f6f8fa" : "#aeb4bd"; ctx.lineWidth = 5; ctx.stroke();
+    if (today){
+      var x = Math.cos(fe)*400, y = Math.sin(fe)*400, h = ctx.createRadialGradient(x,y,0,x,y,30);
+      h.addColorStop(0,"rgba(244,246,249,.5)"); h.addColorStop(.35,"rgba(244,246,249,.15)"); h.addColorStop(1,"rgba(244,246,249,0)");
+      ctx.beginPath(); ctx.arc(x,y,30,0,TAU); ctx.fillStyle = h; ctx.fill();
+      ctx.beginPath(); ctx.arc(x,y,7,0,TAU); ctx.fillStyle = "#f6f8fa"; ctx.fill();
     }
   });
-  ctx.textAlign = "center";
-  text("streak " + streak(), 0, top + keys.length*step + 6, 26, 400, SLATE);
+  ctx.restore();
+}
+function drawScores(){
+  var age = performance.now() - scoresAt, k = reduce ? 1 : ease(age/800);
+  text(String(Math.round(streakNow*k)), 0, -22, 170, 200, "#e8ebf0");
+  text(streakNow ? "day streak" : "play to start a streak", 0, 84, 30, 400, STEEL);
+  weekDays.forEach(function(d, i){
+    var a = -Math.PI/2 + (i + 0.5)*TAU/7, x = Math.cos(a)*300, y = Math.sin(a)*300, now = i === 6;
+    ctx.globalAlpha = reduce ? 1 : ease((age - i*90)/500);
+    text(d.label, x, y - 21, 26, now ? 500 : 400, now ? SILVER : STEEL);
+    text(d.value, x, y + 15, 34, 600, !d.rec ? "#3a3f47" : d.rec.time !== null ? "#f4f6f9" : SILVER);
+  });
+  ctx.globalAlpha = reduce ? 1 : ease((age - 900)/600);
+  text(streakNow && !weekDays[6].rec ? "play today to keep it" : "tap to go back", 0, 130, 24, 400, SLATE); ctx.globalAlpha = 1;
 }
 
 function draw(){
@@ -409,7 +436,7 @@ function down(e){
   cancelHold();
   if (state === "paused" || state === "scores") { if (state === "paused"){ last = null; state = "playing"; } else idle(); return; }
   // idle or done: short tap acts on release, holding opens the scores
-  holdTimer = setTimeout(function(){ holdTimer = null; state = "scores"; }, 550);
+  holdTimer = setTimeout(function(){ holdTimer = null; openScores(); }, 550);
 }
 function up(){
   if (holdTimer === null) return;
