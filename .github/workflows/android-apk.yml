@@ -1,0 +1,48 @@
+name: War Planner APK
+on:
+  push:
+    branches: [main]
+    paths:
+      - war-planner-source.zip
+      - .github/workflows/android-apk.yml
+  workflow_dispatch:
+permissions:
+  contents: read
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: unzip -q war-planner-source.zip 'war-planner/*'
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: '17'
+      - uses: android-actions/setup-android@v3
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: '8.9'
+      - run: sdkmanager 'platforms;android-35'
+      - run: gradle --no-daemon assembleDebug
+        working-directory: war-planner
+      - uses: actions/upload-artifact@v4
+        with:
+          name: war-planner-apk
+          path: war-planner/app/build/outputs/apk/debug/app-debug.apk
+          if-no-files-found: error
+  release:
+    if: github.ref == 'refs/heads/main'
+    needs: build
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    steps:
+      - uses: actions/download-artifact@v4
+        with:
+          name: war-planner-apk
+      - name: Publish APK
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          mv app-debug.apk war-planner.apk
+          gh release create "war-planner-$GITHUB_RUN_ID-$GITHUB_RUN_ATTEMPT" war-planner.apk --repo "$GITHUB_REPOSITORY" --target "$GITHUB_SHA" --title "War Planner build $GITHUB_RUN_NUMBER" --notes "Debug-signed APK. Live-game behavior is untested." --prerelease
