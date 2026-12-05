@@ -6,7 +6,7 @@ import kotlin.math.abs
 import kotlin.math.max
 import kotlin.math.roundToInt
 
-enum class Screen { HOME, WAR_PREVIEW, ARMY_PANEL, SCOUT, BATTLE, UNKNOWN }
+enum class Screen { HOME, WAR_MAP, WAR_POPUP, CONFIRM, WAR_PREVIEW, ARMY_PANEL, SCOUT, BATTLE, UNKNOWN }
 
 data class Pt(val x: Float, val y: Float)
 data class Card(val group: Int, val cx: Float, val cy: Float)
@@ -35,6 +35,8 @@ class Frame(src: Bitmap) {
     }
 
     fun orange(i: Int) = hue[i] in 18f..55f && sat[i] > .62f && vv[i] > .80f
+    fun green(i: Int) = hue[i] in 75f..130f && sat[i] > .50f && vv[i] > .60f
+    fun sand(i: Int) = hue[i] in 25f..50f && sat[i] > .25f && sat[i] < .65f && vv[i] > .65f
     fun red(i: Int) = (hue[i] <= 10f || hue[i] >= 350f) && sat[i] > .65f && vv[i] > .55f
     fun isGrass(i: Int) = hue[i] in 65f..150f && sat[i] > .28f && vv[i] > .30f
     fun bright(i: Int) = vv[i] > .45f
@@ -94,6 +96,12 @@ class Base(
 object Analyzer {
 
     fun classify(f: Frame): Screen {
+        // war navigation screens (calibrated on 1600x720 screenshots)
+        if (f.frac(.53f, .60f, .64f, .70f, f::green) > .30f && f.frac(.35f, .60f, .46f, .70f, f::orange) > .08f) return Screen.CONFIRM
+        if (f.frac(.57f, .74f, .645f, .78f, f::orange) > .30f && f.frac(.575f, .85f, .64f, .89f, f::green) > .12f &&
+            f.frac(.05f, .20f, .95f, .80f, f::sand) > .35f
+        ) return Screen.WAR_POPUP
+        if (f.frac(.87f, .055f, .897f, .113f, f::red) > .25f && f.frac(.76f, .88f, .87f, .93f, f::green) > .15f) return Screen.ARMY_PANEL
         val next = f.frac(.84f, .64f, .965f, .77f, f::orange)
         val endRed = f.frac(.045f, .71f, .13f, .775f, f::red)
         val bar = f.frac(.10f, .85f, .90f, .96f, f::cardBlue)
@@ -104,6 +112,7 @@ object Analyzer {
             f.frac(.745f, .885f, .795f, .93f, f::beige) > .35f
         ) return Screen.ARMY_PANEL
         if (f.frac(.045f, .82f, .115f, .96f, f::orange) > .35f) return Screen.HOME
+        if (f.frac(.05f, .20f, .95f, .80f, f::sand) > .45f) return Screen.WAR_MAP
         return Screen.UNKNOWN
     }
 

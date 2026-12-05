@@ -73,23 +73,53 @@ class BotEngine(private val svc: BotService) : Thread("coc-bot") {
     private fun mainLoop() {
         Bus.log("Army recipe: ${recipe.name}")
         var unknownSince = 0L
-        var warTaps = 0
-        var armyTaps = 0
+        var seenKnown = false
+        val taps = HashMap<Screen, Int>()
+        fun count(s: Screen, max: Int, what: String): Boolean {
+            val n = (taps[s] ?: 0) + 1
+            taps[s] = n
+            if (n > max) throw Abort("$what did not work after $max tries")
+            return true
+        }
         while (true) {
             val f = grab() ?: continue
             val s = Analyzer.classify(f)
-            if (s != Screen.UNKNOWN) unknownSince = 0L
+            if (s != Screen.UNKNOWN) { unknownSince = 0L; seenKnown = true }
             when (s) {
+                Screen.HOME -> {
+                    count(s, 4, "Opening the war map")
+                    Bus.log("Home -> war map")
+                    tap(Profile.WAR_SWORDS_X * f.fullW, Profile.WAR_SWORDS_Y * f.fullH)
+                    pause(3000)
+                }
+                Screen.WAR_MAP -> {
+                    count(s, 5, "Selecting the target base")
+                    Bus.log("War map -> target base")
+                    tap(Profile.TARGET_X * f.fullW, Profile.TARGET_Y * f.fullH)
+                    pause(1500)
+                }
+                Screen.WAR_POPUP -> {
+                    count(s, 4, "Attack! on the base popup")
+                    Bus.log("Base popup -> Attack!")
+                    tap(Profile.POPUP_ATTACK_X * f.fullW, Profile.POPUP_ATTACK_Y * f.fullH)
+                    pause(2000)
+                }
+                Screen.CONFIRM -> {
+                    count(s, 3, "Confirm Attack")
+                    Bus.log("Confirm Attack -> Okay")
+                    tap(Profile.CONFIRM_OK_X * f.fullW, Profile.CONFIRM_OK_Y * f.fullH)
+                    pause(2500)
+                }
                 Screen.WAR_PREVIEW -> {
-                    if (++warTaps > 3) throw Abort("Attack! did not open the army screen")
+                    count(s, 3, "Attack! did not open the army screen")
                     Bus.log("War base -> Attack!")
                     tap(.50f * f.fullW, .885f * f.fullH)
                     pause(2000)
                 }
                 Screen.ARMY_PANEL -> {
-                    if (++armyTaps > 3) throw Abort("Battle button did not start the attack")
-                    Bus.log("Army screen -> Battle")
-                    tap(.82f * f.fullW, .905f * f.fullH)
+                    count(s, 3, "The army screen's Attack/Battle button")
+                    Bus.log("Army screen -> Attack")
+                    tap(Profile.ARMY_ATTACK_X * f.fullW, Profile.ARMY_ATTACK_Y * f.fullH)
                     pause(3000)
                 }
                 Screen.SCOUT, Screen.BATTLE -> {
@@ -98,14 +128,11 @@ class BotEngine(private val svc: BotService) : Thread("coc-bot") {
                     Bus.log("Done.")
                     return
                 }
-                Screen.HOME -> throw Abort(
-                    "Home screen. Open a base first (war map -> Attack!, or a scouted base). " +
-                        "Home -> matchmaking navigation is not implemented."
-                )
                 Screen.UNKNOWN -> {
                     val now = SystemClock.elapsedRealtime()
                     if (unknownSince == 0L) unknownSince = now
-                    if (now - unknownSince > 15_000) throw Abort("unrecognised screen for 15 s (I never tap unknown screens)")
+                    val limit = if (seenKnown) 15_000L else 120_000L      // the game needs time to load after launch
+                    if (now - unknownSince > limit) throw Abort("unrecognised screen for ${limit / 1000} s (I never tap unknown screens)")
                     pause(500)
                 }
             }
@@ -154,7 +181,7 @@ class BotEngine(private val svc: BotService) : Thread("coc-bot") {
         val base = Analyzer.analyzeBase(first) ?: throw Abort("could not find the enemy base on screen")
         val cards = Analyzer.detectCards(first)
         val map = CardMap.build(cards, recipe) ?: throw Abort("unsupported troop-bar layout (${cards.size} cards)")
-        val plan = Planner.plan(base) ?: throw Abort("no valid deployment spot found")
+        val plan = Planner.plan(base, Profile.ENTRY_PREFERENCE) ?: throw Abort("no valid deployment spot found")
         Bus.log("Base box ${base.l.toInt()},${base.t.toInt()}-${base.r.toInt()},${base.b.toInt()}; entry ${plan.label}; ${cards.size} cards")
 
         val t0 = SystemClock.elapsedRealtime()

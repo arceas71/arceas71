@@ -11,7 +11,7 @@ object Planner {
 
     fun lerp(a: Pt, b: Pt, t: Float) = Pt(a.x + (b.x - a.x) * t, a.y + (b.y - a.y) * t)
 
-    fun plan(b: Base): Plan? {
+    fun plan(b: Base, prefer: List<String> = emptyList()): Plan? {
         val cx = (b.l + b.r) / 2
         val cy = (b.t + b.b) / 2
         val hw = (b.r - b.l) / 2
@@ -35,7 +35,7 @@ object Planner {
         }
         if (cands.isEmpty()) return null
         cands.sortBy { it.dens }
-        val best = cands[0]
+        val best = prefer.firstNotNullOfOrNull { n -> cands.firstOrNull { it.name == n } } ?: cands[0]
 
         // Tangent along the isometric edge (diamond edge for sides, axis-perpendicular for tips).
         val (tx0, ty0) = when {

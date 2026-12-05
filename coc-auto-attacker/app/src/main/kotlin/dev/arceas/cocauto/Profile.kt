@@ -6,6 +6,14 @@ object Profile {
     const val OWN_SPELLS = 11         // "11/11": one spell card with 11 spells
     const val MAX_BATTLE_SECONDS = 200f
 
+    // War target: "8. Mochachos" (war map, fractions of the 1600x720 screen). Town Hall sits on the south tip.
+    const val WAR_SWORDS_X = .072f; const val WAR_SWORDS_Y = .64f      // home screen, crossed-swords button
+    const val TARGET_X = .778f; const val TARGET_Y = .52f              // Mochachos on the war map
+    const val POPUP_ATTACK_X = .6075f; const val POPUP_ATTACK_Y = .757f
+    const val CONFIRM_OK_X = .586f; const val CONFIRM_OK_Y = .642f
+    const val ARMY_ATTACK_X = .816f; const val ARMY_ATTACK_Y = .90f
+    val ENTRY_PREFERENCE = listOf("S", "SW", "SE")                     // enter at the Town Hall tip, then its flanks
+
     /** Housing space per troop (read from the Elixir Troops grid). */
     val housing = mapOf(
         "BARBARIAN" to 1, "ARCHER" to 1, "GIANT" to 5, "GOBLIN" to 1, "WALL_BREAKER" to 2,
