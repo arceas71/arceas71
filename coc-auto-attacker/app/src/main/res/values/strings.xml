@@ -1,0 +1,4 @@
+<resources>
+    <string name="app_name">CoC Auto Attacker</string>
+    <string name="service_description">Taps and reads the screen only while Clash of Clans is in the foreground, to deploy troops when you press Start. Stop at any time with the red STOP button or Volume Down.</string>
+</resources>

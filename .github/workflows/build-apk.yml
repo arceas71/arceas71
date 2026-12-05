@@ -1,0 +1,65 @@
+name: Build APK
+
+on:
+  workflow_dispatch:
+    inputs:
+      publish_release:
+        description: "Publish the APK to GitHub Releases"
+        type: boolean
+        default: true
+      tag:
+        description: "Release tag"
+        type: string
+        default: "v0.1.0"
+  push:
+    tags: ["v*"]
+
+permissions:
+  contents: write
+
+jobs:
+  build:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: "17"
+
+      - uses: android-actions/setup-android@v3
+
+      - uses: gradle/actions/setup-gradle@v4
+        with:
+          gradle-version: "8.10.2"
+
+      - name: Locate project
+        run: echo "PROJECT_DIR=coc-auto-attacker" >> "$GITHUB_ENV"
+
+      - name: Build release APK
+        working-directory: ${{ env.PROJECT_DIR }}
+        run: gradle --no-daemon assembleRelease
+
+      - name: Collect APK
+        run: |
+          mkdir -p dist
+          cp "$PROJECT_DIR"/app/build/outputs/apk/release/app-release.apk dist/coc-auto-attacker.apk
+          ls -la dist
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: coc-auto-attacker-apk
+          path: dist/coc-auto-attacker.apk
+          if-no-files-found: error
+
+      - name: Publish GitHub Release
+        if: github.event_name == 'push' || inputs.publish_release
+        uses: softprops/action-gh-release@v2
+        with:
+          tag_name: ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
+          name: CoC Auto Attacker ${{ github.event_name == 'push' && github.ref_name || inputs.tag }}
+          files: dist/coc-auto-attacker.apk
+          body: |
+            Debug-signed sideload APK. Enable the accessibility service, open a base in Clash of Clans, press Start.
+            Read README.md for what is and is not implemented.
