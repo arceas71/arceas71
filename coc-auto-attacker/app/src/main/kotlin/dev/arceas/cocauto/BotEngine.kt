@@ -131,7 +131,7 @@ class BotEngine(private val svc: BotService) : Thread("coc-bot") {
                 Screen.UNKNOWN -> {
                     val now = SystemClock.elapsedRealtime()
                     if (unknownSince == 0L) unknownSince = now
-                    val limit = if (seenKnown) 15_000L else 120_000L      // the game needs time to load after launch
+                    val limit = if (seenKnown) 15_000L else 30_000L
                     if (now - unknownSince > limit) throw Abort("unrecognised screen for ${limit / 1000} s (I never tap unknown screens)")
                     pause(500)
                 }
@@ -199,15 +199,25 @@ class BotEngine(private val svc: BotService) : Thread("coc-bot") {
         val support = recipe.troops.filter { it.first == "HEALER" }
         val rest = recipe.troops.filter { it.first !in ArmySelector.mainRoles && it.first != "HEALER" }
         Bus.log("Deploying troops")
+        // Dragons in three waves, each spread over a different part of the line, with healers
+        // following the first two waves so they are not dropped into an empty base.
+        val line = plan.line
+        fun part(from: Int, to: Int) = line.subList(from.coerceAtMost(line.size - 1), to.coerceIn(1, line.size)).ifEmpty { line }
+        pause(3500)                                   // let the Clan Castle and heroes soak the first shots
         for ((id, n) in main) {
-            val a = (n * 0.55f).roundToInt().coerceIn(1, n)
-            deploy(map, id, a, plan.line)
-            pause(2500)
-            deploy(map, id, n - a, plan.line)
+            val a = (n * 0.38f).roundToInt().coerceIn(1, n)
+            val b = (n * 0.31f).roundToInt().coerceIn(1, n - a)
+            deploy(map, id, a, part(0, 3))
+            pause(3500)
+            for ((hid, hn) in support) deploy(map, hid, (hn + 1) / 2, part(0, 2))
+            pause(1500)
+            deploy(map, id, b, part(2, 5))
+            pause(3500)
+            deploy(map, id, n - a - b, part(4, 7))
         }
         pause(1500)
-        for ((id, n) in support) deploy(map, id, n, plan.line)
-        for ((id, n) in rest) deploy(map, id, n, plan.line)
+        for ((id, n) in support) deploy(map, id, n, line)   // whatever healers are left
+        for ((id, n) in rest) deploy(map, id, n, line)
 
         // 3. Monitor: hero abilities, spell walk-in, stall handling
         Bus.log("Monitoring battle")
@@ -216,6 +226,7 @@ class BotEngine(private val svc: BotService) : Thread("coc-bot") {
         var spells = 0
         var lastSpell = 0f
         var abilities = false
+        var wardenDone = false
         var ccDone = false
         var notBattle = 0
         var core = plan.core
@@ -235,13 +246,18 @@ class BotEngine(private val svc: BotService) : Thread("coc-bot") {
             prev = f
             still = if (m < 0.012f) still + 1 else 0
 
-            if (!abilities && e >= 8f && !map.lost) {
+            if (!abilities && e >= 9f && !map.lost) {
                 abilities = true
-                Bus.log("Hero abilities")
-                for (id in map.ids("HERO")) pick(map, id)
+                Bus.log("Hero abilities (Warden held back)")
+                for (id in map.ids("HERO")) if (id != "HERO1") pick(map, id)
+            }
+            if (!wardenDone && e >= 16f && !map.lost) {
+                wardenDone = true
+                Bus.log("Grand Warden ability")
+                pick(map, "HERO1")
             }
 
-            if (!map.lost && spells < Profile.OWN_SPELLS && map.get("SPELL") != null && e >= 11f && e - lastSpell >= 1.2f) {
+            if (!map.lost && spells < Profile.OWN_SPELLS && map.get("SPELL") != null && e >= 14f && e - lastSpell >= 2.2f) {
                 val t = min(0.30f + 0.08f * spells, 1f)
                 val p = Planner.lerp(plan.entry, core, t)
                 if (pick(map, "SPELL")) {
