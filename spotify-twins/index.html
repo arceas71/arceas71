@@ -2,16 +2,16 @@
 <html lang="en">
 <head>
 <meta charset="utf-8">
-<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://*.mzstatic.com; connect-src https://itunes.apple.com https://script.google.com https://script.googleusercontent.com; base-uri 'none'; form-action 'none'">
+<meta http-equiv="Content-Security-Policy" content="default-src 'none'; script-src 'self'; style-src 'self'; img-src 'self' https://*.mzstatic.com; connect-src https://script.google.com https://script.googleusercontent.com; frame-src 'self'; base-uri 'none'; form-action 'none'">
 <meta name="referrer" content="no-referrer">
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#000000">
-<title>Spotify Twins</title>
-<meta name="description" content="Add your top songs and find people with the same taste. Free, no login.">
+<title>Audio Twin Finder</title>
+<meta name="description" content="Spotify Wrapped pairs you with an Audio Twin but gives you no way to say hi. Add what your card says and find each other. Free, no login, 18+.">
 <meta property="og:type" content="website">
-<meta property="og:title" content="Find your Spotify twin">
-<meta property="og:description" content="Add your top songs and find people with the same taste. Free, no login.">
+<meta property="og:title" content="Find your Spotify Audio Twin">
+<meta property="og:description" content="Add what your Wrapped card says about your twin. If they do the same, you find each other.">
 <meta name="twitter:card" content="summary">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
@@ -21,63 +21,126 @@
 
 <header class="top">
   <img src="icon.svg" alt="" width="28" height="28">
-  <span class="brand">Twins</span>
+  <span class="brand">Audio Twin Finder</span>
+  <span class="age">18+</span>
 </header>
 
 <main id="main" class="layout">
   <section class="panel" aria-labelledby="title">
-    <p class="eyebrow">Wrapped season</p>
-    <h1 id="title">Find your<br>Spotify twin.</h1>
-    <p class="lede">Add your top songs. We show everyone who loves the same ones, closest match first.</p>
+    <p class="eyebrow">Spotify Wrapped</p>
+    <h1 id="title">Find your<br>Audio Twin.</h1>
+    <p class="lede">Spotify pairs you with a stranger in another country, then gives you no way to say hi. Add what your card says. If your twin does the same, you find each other.</p>
+    <ol class="steps">
+      <li><b>1</b><span>Copy your twin's details from your card.</span></li>
+      <li><b>2</b><span>Add the same about you.</span></li>
+      <li><b>3</b><span>If you both say yes, you swap contacts.</span></li>
+    </ol>
+    <p id="joined" class="joined" hidden></p>
 
     <noscript><p class="msg err">This page needs JavaScript to work.</p></noscript>
     <p id="setup" class="banner" hidden>Setup needed: add your Apps Script URL to <code>config.js</code> (see the README).</p>
 
     <form id="f" novalidate autocomplete="off">
-      <fieldset class="seg">
-        <legend class="sr">What do you want to do?</legend>
-        <label><input type="radio" name="mode" value="join" checked><span>Add me</span></label>
-        <label><input type="radio" name="mode" value="look"><span>Just look</span></label>
-      </fieldset>
-
-      <div class="field" id="nameWrap">
-        <label for="name">Your name <small>shown publicly</small></label>
-        <input id="name" type="text" maxlength="30" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="e.g. arceas">
-        <label class="check"><input id="link" type="checkbox"><span>This is my Spotify username (link my profile)</span></label>
-      </div>
-
-      <div class="field">
-        <label for="cc">Country</label>
-        <select id="cc"></select>
-      </div>
-
-      <div class="field">
-        <label for="song"><span id="songLabelText">Your top songs</span> <small id="songLabelHint">up to 5, favourite first</small></label>
-        <ol id="mysongs" class="songs"></ol>
-        <div class="search">
-          <input id="song" type="text" role="combobox" aria-expanded="false" aria-controls="sugs" aria-autocomplete="list" aria-describedby="songHint" placeholder="Search a song or artist" autocomplete="off" autocapitalize="off" spellcheck="false" maxlength="80">
-          <ul id="sugs" role="listbox" aria-label="Song suggestions" hidden></ul>
+      <div class="block" role="group" aria-labelledby="twinH">
+        <p class="step">Step 1</p>
+        <h2 id="twinH">Your twin</h2>
+        <p class="sub">Copy what your Audio Twin card says about them.</p>
+        <div class="field">
+          <label for="twCc">Country</label>
+          <select id="twCc"></select>
         </div>
-        <p id="songHint" class="hint">0 / 5 songs</p>
+        <div class="field">
+          <label for="twCity">City</label>
+          <input id="twCity" type="text" maxlength="40" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="As shown on the card">
+        </div>
+        <div class="grid2">
+          <div class="field">
+            <label for="twAge">Age <small>optional</small></label>
+            <input id="twAge" type="text" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="e.g. 27">
+          </div>
+          <div class="field">
+            <label for="twSign">Star sign <small>optional</small></label>
+            <select id="twSign"></select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="giftSearch">Gift song <small>optional</small></label>
+          <div id="giftMount"></div>
+        </div>
       </div>
 
-      <p id="msg" class="msg" role="status" aria-live="polite"></p>
-      <button id="go" class="btn primary" type="submit">Find my twins</button>
-    </form>
+      <div class="block" role="group" aria-labelledby="meH">
+        <p class="step">Step 2</p>
+        <h2 id="meH">You</h2>
+        <p class="sub">The same facts about you. Your twin's card shows them.</p>
+        <div class="field">
+          <label for="myCc">Country</label>
+          <select id="myCc"></select>
+        </div>
+        <div class="field">
+          <label for="myCity">City</label>
+          <input id="myCity" type="text" maxlength="40" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Where you live">
+        </div>
+        <div class="grid2">
+          <div class="field">
+            <label for="myAge">Age <small>optional</small></label>
+            <input id="myAge" type="text" inputmode="numeric" maxlength="2" autocomplete="off" placeholder="e.g. 25">
+          </div>
+          <div class="field">
+            <label for="mySign">Star sign <small>optional</small></label>
+            <select id="mySign"></select>
+          </div>
+        </div>
+        <div class="field">
+          <label for="topSearch">Your top songs <small>optional, up to 5</small></label>
+          <div id="topMount"></div>
+        </div>
+      </div>
 
-    <div id="mine" class="mine" hidden>
-      <span id="mineText"></span>
-      <button id="removeMe" class="linkbtn" type="button">Remove me</button>
-    </div>
+      <div class="block" role="group" aria-labelledby="touchH">
+        <p class="step">Step 3</p>
+        <h2 id="touchH">Stay in touch</h2>
+        <p class="sub">Shown to your twin only if you both say yes.</p>
+        <div class="field">
+          <label for="contact">Your contact</label>
+          <input id="contact" type="text" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="@yourname on Instagram, Discord, ...">
+        </div>
+        <label class="check" for="adult"><input id="adult" type="checkbox"><span>I'm 18 or older</span></label>
+      </div>
+
+      <p class="hint pad">More clues means fewer false matches. Age, star sign and the gift song help most.</p>
+      <p id="msg" class="msg" role="status" aria-live="polite"></p>
+      <button id="go" class="btn primary" type="submit">Find my twin</button>
+    </form>
   </section>
 
-  <section id="side" class="side" aria-label="Your twins">
+  <section id="side" class="side" aria-label="Your matches">
     <div id="empty" class="panel empty">
       <img class="empty-art" src="icon.svg" alt="" width="64" height="64">
-      <p class="empty-title">Your twins show up here</p>
-      <p class="hint">Add a few songs and press the green button.</p>
+      <p class="empty-title">Your matches show up here</p>
+      <p class="hint">Nothing is public. You only see possible twins, and which clues match.</p>
     </div>
-    <div id="results" hidden></div>
+
+    <div id="results" class="panel hero" tabindex="-1" hidden>
+      <div class="hero-top">
+        <div>
+          <p id="big" class="big">-</p>
+          <p class="bigl"><span id="pulse" class="pulse off"></span><span id="bigText" role="status" aria-live="polite">Looking</span></p>
+        </div>
+        <div class="tools">
+          <button id="refresh" class="btn ghost" type="button">Refresh</button>
+          <button id="invite" class="btn ghost" type="button">Share this page</button>
+        </div>
+      </div>
+      <p id="notice" class="note" hidden></p>
+      <ol id="cands" class="cands"></ol>
+      <p id="legend" class="legend" hidden>Strong: three kinds of clue match and nothing contradicts. Good: two kinds match. Possible: one kind, so check it carefully. A cross is a clue that does not fit.</p>
+      <p id="status" class="status"></p>
+      <div class="mine">
+        <span id="mineText"></span>
+        <button id="removeMe" class="linkbtn" type="button">Remove my entry</button>
+      </div>
+    </div>
   </section>
 </main>
 
@@ -89,10 +152,26 @@
       Issues and pull requests are very welcome:
       <a href="https://github.com/arceas71/arceas71/tree/main/spotify-twins" target="_blank" rel="noopener noreferrer">github.com/arceas71/arceas71</a>.</p>
   </div>
-  <p class="fine">Your name, country and ranked songs are public on this page. Names aren't verified. Your entry is tied to this browser, expires after 90 days, and you can remove it any time from here. Not affiliated with Spotify. Song search by Apple's iTunes Search API.</p>
+  <details class="privacy">
+    <summary>What happens to my details?</summary>
+    <ul>
+      <li>Your answers and contact are saved in a private Google Sheet. The person who runs this page can read it. Nobody else can.</li>
+      <li>Other people never see your details. They only see that some clues match.</li>
+      <li>Your contact goes to your twin only after you both say yes.</li>
+      <li>Entries expire after 45 days. "Remove my entry" deletes yours right away.</li>
+      <li>A secret key stays in this browser and only its hash is stored. Clear your browser data and you lose access to your entry.</li>
+      <li>When you search for a song, what you type is sent to Apple's iTunes Search API. Nothing else goes to Apple.</li>
+      <li>Your twin is a stranger. Share only what you are comfortable with.</li>
+    </ul>
+  </details>
+  <p class="fine">Unofficial: not affiliated with or endorsed by Spotify. Audio Twin is a Spotify feature. Song search by Apple's iTunes Search API. Names and details are not verified.</p>
 </footer>
 
 <script src="config.js"></script>
+<script src="util.js"></script>
+<script src="api.js"></script>
+<script src="songs.js"></script>
+<script src="results.js"></script>
 <script src="app.js"></script>
 </body>
 </html>

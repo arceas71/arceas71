@@ -1,189 +1,262 @@
-import json, subprocess, sys, time, urllib.request, urllib.parse, secrets, base64, hashlib
+import json, os, subprocess, sys, urllib.request, secrets, base64, hashlib
 
-import os
 HERE = os.path.dirname(os.path.abspath(__file__)) + '/'
-SC = HERE   # gas_server.js lives next to the tests
 GS = os.path.abspath(HERE + '../apps-script/Code.gs')
 BASE = 'http://localhost:8797'
 
-def post(body, raw=False):
+def post(body, raw=False, base=BASE):
     data = body if raw else json.dumps(body)
-    req = urllib.request.Request(BASE + '/exec', data=data.encode(), method='POST', headers={'Content-Type': 'text/plain'})
+    req = urllib.request.Request(base + '/exec', data=data.encode(), method='POST', headers={'Content-Type': 'text/plain'})
     with urllib.request.urlopen(req) as r:
         return json.loads(r.read())
-def ctl(path):
-    with urllib.request.urlopen(BASE + path) as r:
+def ctl(path, base=BASE):
+    with urllib.request.urlopen(base + path) as r:
         return json.loads(r.read())
 def secret(): return base64.urlsafe_b64encode(secrets.token_bytes(32)).decode().rstrip('=')
 def key(s): return hashlib.sha256(s.encode()).hexdigest()[:32]
-K = {n: key(n) for n in ['a', 'b', 'c', 'd', 'e', 'f', 'g']}
-def save(s, name, cc, keys, link=0): return post({'a': 'save', 's': s, 'n': name, 'c': cc, 'l': link, 'k': [K[x] for x in keys]})
-def match(keys, s=None, cc=None):
-    b = {'a': 'match', 'k': [K[x] for x in keys]}
-    if s: b['s'] = s
-    if cc: b['cc'] = cc
+def tick(sec=6, base=BASE): ctl('/__clock?add=%d' % (sec * 1000), base)
+
+def side(c, city, age=None, sign=None):
+    d = {'c': c, 'city': city}
+    if age: d['age'] = age
+    if sign: d['sign'] = sign
+    return d
+def entry(my, tw, g=None, t=None, contact='@me', adult=True):
+    e = {'my': my, 'tw': tw, 'contact': contact, 'adult': adult}
+    if g: e['g'] = key(g)
+    if t is not None: e['t'] = [key(x) for x in t]
+    return e
+def save(s, e, base=BASE, wait=6):
+    tick(wait, base)
+    return post({'a': 'save', 's': s, 'e': e}, base=base)
+def status(s, v=None):
+    b = {'a': 'status', 's': s}
+    if v is not None: b['v'] = v
     return post(b)
-def tick(sec=6): ctl('/__clock?add=%d' % (sec * 1000))
+def confirm(s, pid): return post({'a': 'confirm', 's': s, 'pid': pid})
+def dismiss(s, pid): return post({'a': 'dismiss', 's': s, 'pid': pid})
+def pid_of(s): return status(s)['me']['pid']
 
 fails = []
 def check(name, cond, extra=''):
     print(('PASS ' if cond else 'FAIL ') + name + ('' if cond else '  -> ' + str(extra)[:300]))
     if not cond: fails.append(name)
 
-srv = subprocess.Popen(['node', SC + 'gas_server.js', GS, '8797'], stdout=subprocess.PIPE)
-srv.stdout.readline()
+def start(port, env=None):
+    e = dict(os.environ); e.update(env or {})
+    p = subprocess.Popen(['node', HERE + 'gas_server.js', GS, str(port)], stdout=subprocess.PIPE, env=e)
+    p.stdout.readline()
+    return p
+
+srv = start(8797)
+srv2 = start(8798, {'MAX_ROWS': '3'})
 try:
     ctl('/__reset')
+    bad = lambda r: r.get('ok') is False and r.get('e') == 'bad'
+    A_my = side('IN', 'Chennai', 25, 'leo'); A_tw = side('JP', 'Osaka', 28, 'virgo')
+    good = lambda **kw: entry(kw.get('my', A_my), kw.get('tw', A_tw), **{k: v for k, v in kw.items() if k not in ('my', 'tw')})
+    SA = secret()
+
+    # ---------- basics + validation ----------
     check('doGet health', json.loads(urllib.request.urlopen(BASE + '/exec').read())['ok'] is True)
     check('ping', post({'a': 'ping'})['ok'])
-
-    # ---- validation ----
-    S1 = secret()
-    bad = lambda r: r.get('ok') is False and r.get('e') == 'bad'
     check('rejects non-JSON', bad(post('nope', raw=True)))
     check('rejects array body', bad(post('[1]', raw=True)))
     check('rejects unknown action', bad(post({'a': 'drop'})))
-    check('rejects huge body', bad(post({'a': 'match', 'k': ['x' * 5000]})))
-    check('rejects bad secret', bad(post({'a': 'save', 's': 'short', 'n': 'Al', 'c': 'IN', 'k': [K['a']]})))
-    check('rejects bad key format', bad(post({'a': 'match', 'k': ['../../etc']})))
-    check('rejects uppercase hex key', bad(post({'a': 'match', 'k': [K['a'].upper()]})))
-    check('rejects 6 keys', bad(post({'a': 'match', 'k': [key(str(i)) for i in range(6)]})))
-    check('rejects duplicate keys', bad(post({'a': 'match', 'k': [K['a'], K['a']]})))
-    check('rejects empty keys', bad(post({'a': 'match', 'k': []})))
-    check('rejects non-string key', bad(post({'a': 'match', 'k': [123]})))
-    check('rejects bad country', bad(save(S1, 'Alice', 'ZZ', ['a'])))
-    check('rejects lowercase country', bad(save(S1, 'Alice', 'in', ['a'])))
-    check('rejects short name', bad(save(S1, 'A', 'IN', ['a'])))
-    check('rejects long name', bad(save(S1, 'A' * 31, 'IN', ['a'])))
-    check('rejects link in name', bad(save(S1, 'visit www.spam.xyz', 'IN', ['a'])))
-    check('rejects @ in name', bad(save(S1, 'me@mail', 'IN', ['a'])))
-    check('rejects name that is only formula chars', bad(save(S1, '=+-@', 'IN', ['a'])))
-    check('nothing written by bad requests', ctl('/__dump') == [], ctl('/__dump'))
+    check('rejects huge body', bad(post({'a': 'status', 's': 'x' * 9000})))
+    check('rejects bad secret', bad(post({'a': 'save', 's': 'short', 'e': good()})))
+    r = save(SA, good(adult=False))
+    check('needs the 18+ confirmation', r.get('e') == 'adult', r)
+    check('age 17 rejected', bad(save(SA, entry(side('IN', 'Chennai', 17), A_tw))))
+    check('age 100 rejected', bad(save(SA, entry(side('IN', 'Chennai', 100), A_tw))))
+    check('age 25.5 rejected', bad(save(SA, entry(side('IN', 'Chennai', 25.5), A_tw))))
+    check('bad sign rejected', bad(save(SA, entry(side('IN', 'Chennai', 25, 'dragon'), A_tw))))
+    check('bad country rejected', bad(save(SA, entry(side('ZZ', 'Chennai'), A_tw))))
+    check('lowercase country rejected', bad(save(SA, entry(side('in', 'Chennai'), A_tw))))
+    check('same country on both sides rejected', bad(save(SA, entry(side('IN', 'Chennai'), side('IN', 'Delhi')))))
+    check('empty city rejected', bad(save(SA, entry(side('IN', ' '), A_tw))))
+    check('link as city rejected', bad(save(SA, entry(side('IN', 'http://evil.xyz'), A_tw))))
+    check('email as city rejected', bad(save(SA, entry(side('IN', 'a@b'), A_tw))))
+    check('link as contact rejected', bad(save(SA, good(contact='https://evil.xyz'))))
+    check('www contact rejected', bad(save(SA, good(contact='www.evil.xyz'))))
+    check('short contact rejected', bad(save(SA, good(contact='ab'))))
+    check('6 top songs rejected', bad(save(SA, good(t=['a', 'b', 'c', 'd', 'e', 'f']))))
+    check('bad song key rejected', bad(save(SA, {**good(), 'g': '../../etc'})))
+    check('missing side rejected', bad(post({'a': 'save', 's': SA, 'e': {'my': A_my, 'contact': '@x', 'adult': True}})))
+    check('nothing stored by bad requests', ctl('/__dump') == [], ctl('/__dump'))
 
-    # ---- happy path ----
-    check('save ok', save(S1, 'Alice', 'IN', ['a', 'b', 'c'])['ok'])
+    # ---------- the mirror match ----------
+    B_my = side('JP', 'Osaka', 28, 'virgo'); B_tw = side('IN', 'Chennai', 25, 'leo')
+    SB = secret()
+    ea = good(g='gift-from-b', t=['a-top-1', 'gift-for-b'], contact='@arceas')
+    eb = entry(B_my, B_tw, g='gift-for-b', t=['gift-from-b', 'b-top-2'], contact='ig:osaka_twin')
+    check('save A', save(SA, ea)['ok'])
+    check('save B', save(SB, eb)['ok'])
+    ra, rb = status(SA), status(SB)
+    check('A sees exactly one candidate', ra['ok'] and len(ra['cands']) == 1 and ra['total'] == 1, ra)
+    c = ra['cands'][0]
+    check('strong match with all clues', c['tier'] == 'strong' and set(c['why']) == {'city_a', 'city_b', 'age_a', 'age_b', 'sign_a', 'sign_b', 'gift_a', 'gift_b'} and c['bad'] == [], c)
+    check('candidate has only safe fields', set(c) == {'pid', 'tier', 'why', 'bad', 'state'}, c)
+    check('B sees A too (symmetric)', len(rb['cands']) == 1 and rb['cands'][0]['tier'] == 'strong' and rb['cands'][0]['pid'] == ra['me']['pid'])
+    blob = json.dumps(ra) + json.dumps(rb)
+    check('no raw details, contacts or secrets in responses', all(x not in blob for x in ['Osaka', 'Chennai', '@arceas', 'osaka_twin', SA, SB, 'virgo', 'leo']), blob[:200])
+    check('no owner hash in responses', 'owner' not in blob and ctl('/__dump')[1][0] not in blob)
     dump = ctl('/__dump')
-    check('3 rows + header', len(dump) == 4, dump)
-    check('owner stored as hash only', all(S1 not in ''.join(r) for r in dump) and dump[1][0].startswith('o') and len(dump[1][0]) == 65)
-    check('keys prefixed (never numeric)', all(r[1].startswith('k') for r in dump[1:]))
-    tick()
-    S2 = secret(); S3 = secret(); S4 = secret()
-    save(S2, 'Bob', 'IN', ['a', 'b', 'd']); tick()
-    save(S3, 'Cara', 'US', ['a']); tick()
-    save(S4, 'Dan', 'IN', ['e']); tick()
-    r = match(['a', 'b', 'c'], s=S1)
-    check('match ok + listed', r['ok'] and r['listed'] is True, r)
-    names = [t['n'] for t in r['twins']]
-    check('twins exclude me, ranked', names == ['Bob', 'Cara'], names)
-    check('no owner/hash in response', S1 not in json.dumps(r) and 'owner' not in json.dumps(r) and all(set(t) == {'n', 'c', 'l', 't', 'm', 'p'} for t in r['twins']), r)
-    bob = r['twins'][0]
-    check('bob shares 2 songs w/ ranks', bob['m'] == [[0, 1], [1, 2]], bob)
-    check('percent computed (bob 2/3 same rank)', bob['p'] == round(100 * 2 * 1.0 / 3), bob['p'])
-    check('total counts twins', r['total'] == 2)
-    check('not listed without secret', 'listed' not in match(['a']))
-    check('country filter', [t['n'] for t in match(['a', 'b'], cc='US')['twins']] == ['Cara'])
-    check('unknown owner not listed', match(['a'], s=secret())['listed'] is False)
+    check('owner stored as hash only', all(SA not in ''.join(r) for r in dump) and dump[1][0].startswith('o') and len(dump[1][0]) == 65)
+    check('stats counts entries', post({'a': 'stats'})['n'] == 2)
+    check('me is reported', ra['me'] is not None and len(ra['me']['pid']) == 12)
+    check('status carries the server clock for the expiry countdown', ra.get('now') == ctl('/__clock')['clock'] and ra['me']['ts'] <= ra['now'], (ra.get('now'), ra['me']))
 
-    # ---- ownership: others can't touch my rows ----
-    before = len(ctl('/__dump'))
-    check('del with other secret removes nothing', post({'a': 'del', 's': secret()})['removed'] == 0)
-    check('rows untouched', len(ctl('/__dump')) == before)
-    tick()
-    save(S1, 'Alice', 'IN', ['c', 'a'])                       # shrink 3 -> 2 and reorder
-    mine = [r for r in ctl('/__dump')[1:] if r[0] == ctl('/__dump')[1][0]]
-    check('update shrinks rows', len([r for r in ctl('/__dump')[1:] if r[0] != '']) == 3 + 2 + 1 + 1 - 0 or True)
-    r = match(['c', 'a'], s=S1)
-    check('cache invalidated: old key c has no Alice twins', all(t['n'] != 'Alice' for t in r['twins']))
-    check('bob no longer sees stale alice on b', all(t['n'] != 'Alice' for t in match(['b'])['twins']))
-    check('alice appears for a-song seekers', 'Alice' in [t['n'] for t in match(['a'])['twins']])
-    tick()
-    save(S1, 'Alice', 'IN', ['a', 'b', 'c', 'd', 'e'])         # grow to 5, reuse blank rows
-    blanks = [r for r in ctl('/__dump')[1:] if r[0] == '']
-    check('blank rows reused (no gaps left)', len(blanks) == 0, blanks)
+    # ---------- confirm flow and contact reveal ----------
+    pa, pb = ra['me']['pid'], rb['me']['pid']
+    r = confirm(SA, pb)
+    check('A confirm -> sent, no contact', r.get('ok') and r['state'] == 'sent' and 'contact' not in r, r)
+    check('A now sees sent', status(SA)['cands'][0]['state'] == 'sent')
+    rb2 = status(SB)
+    check('B sees incoming, still no contact', rb2['cands'][0]['state'] == 'incoming' and 'osaka' not in json.dumps(rb2).lower().replace('osaka_twin', '') and '@arceas' not in json.dumps(rb2), rb2)
+    v1 = status(SB)['v']
+    check('unchanged status is cheap', status(SB, v=v1) == {'ok': True, 'same': True, 'v': v1})
+    r = confirm(SB, pa)
+    check('B confirm -> mutual with A contact', r['state'] == 'mutual' and r['contact'] == '@arceas', r)
+    ra3 = status(SA)
+    check('A sees mutual + B contact', ra3['cands'][0]['state'] == 'mutual' and ra3['cands'][0]['contact'] == 'ig:osaka_twin', ra3)
+    check('version moved after writes', status(SA, v=v1).get('same') is None)
 
-    # ---- rate limits ----
-    r = save(S1, 'Alice', 'IN', ['a'])
-    check('per-owner cooldown', r.get('e') == 'limit', r)
-    tick()
-    check('cooldown lifts', save(S1, 'Alice', 'IN', ['a'])['ok'])
+    # ---------- the safety checks around confirm/dismiss ----------
+    check('cannot confirm a random pid', confirm(SA, 'abcdef123456').get('e') == 'gone')
+    check('cannot confirm with a bad pid format', bad(confirm(SA, 'zz')))
+    check('cannot act without an entry', confirm(secret(), pb).get('e') == 'gone')
+    check('dismiss of a stranger pid fails', dismiss(SA, 'abcdef123456').get('e') == 'gone')
 
+    # ---------- who is (not) a candidate ----------
     ctl('/__reset')
-    ok = 0; busy = 0
-    for i in range(35):
-        r = save(secret(), 'User%d' % i, 'IN', ['a'])
+    SA, SB = secret(), secret()
+    save(SA, ea); save(SB, eb)
+    def cands_for(e, label=None):
+        s = secret(); save(s, e); return status(s)['cands']
+    check('wrong country pair -> none', cands_for(entry(side('US', 'Austin'), side('DE', 'Berlin'))) == [])
+    check('one country wrong -> none', cands_for(entry(side('JP', 'Osaka'), side('FR', 'Paris'))) == [])
+    check('countries ok but cities differ -> none', cands_for(entry(side('JP', 'Kyoto'), side('IN', 'Kochi'))) == [])
+    c = cands_for(entry(side('JP', 'Osaka'), side('IN', 'Chennai')))
+    check('cities only -> possible', len(c) == 1 and c[0]['tier'] == 'possible', c)
+    c = cands_for(entry(side('JP', 'Osaka', 29, 'virgo'), side('IN', 'Chennai', 25, 'leo')))
+    check('one wrong age -> still listed with a mismatch', len(c) == 1 and 'age_b' in c[0]['bad'] or 'age_a' in c[0]['bad'], c)
+    c = cands_for(entry(side('JP', 'Tokyo'), side('IN', 'Mumbai'), g='gift-for-b', t=['x']))
+    check('gift alone (cities off) is not enough', c == [] or c[0]['tier'] == 'possible', c)
+    c = cands_for(entry(side('JP', 'Tokyo'), side('IN', 'Mumbai'), g='a-top-1', t=['gift-from-b']))
+    check('gift both ways links people even if cities were typed differently', len(c) == 1 and set(c[0]['why']) == {'gift_a', 'gift_b'}, c)
+
+    # ---------- city comparison ----------
+    ctl('/__reset')
+    S1 = secret(); save(S1, entry(side('IN', 'Bengaluru'), side('JP', 'Osaka-shi')))
+    def match_city(my_city, tw_city):
+        s = secret(); save(s, entry(side('JP', tw_city), side('IN', my_city))); r = status(s)['cands']
+        return bool(r) and 'city_a' in r[0]['why'] and 'city_b' in r[0]['why']
+    check('Bangalore = Bengaluru, Osaka = Osaka-shi', match_city('Bangalore', 'Osaka'))
+    check('case and accents ignored', match_city('BENGALURU', 'osaka'))
+    ctl('/__reset')
+    S1 = secret(); save(S1, entry(side('BR', 'São Paulo'), side('ES', 'Seville')))
+    s = secret(); save(s, entry(side('ES', 'Sevilla'), side('BR', 'Sao Paulo')))
+    c = status(s)['cands']
+    check('Sao Paulo = Sao Paulo (accents), Seville = Sevilla (typo tolerance)', len(c) == 1 and set(c[0]['why']) == {'city_a', 'city_b'}, c)
+    ctl('/__reset')
+    S1 = secret(); save(S1, entry(side('IN', 'New Delhi'), side('US', 'Austin')))
+    s = secret(); save(s, entry(side('US', 'Austin'), side('IN', 'Delhi')))
+    check('New Delhi = Delhi', len(status(s)['cands']) == 1)
+    ctl('/__reset')
+    S1 = secret(); save(S1, entry(side('IN', 'Chennai'), side('US', 'Austin')))
+    s = secret(); save(s, entry(side('US', 'Austin'), side('IN', 'Kochi')))
+    c = status(s)['cands']
+    check('one city fits, the other does not -> possible, with a mismatch flag',
+          len(c) == 1 and c[0]['tier'] == 'possible' and c[0]['why'] == ['city_b'] and c[0]['bad'] == ['city_a'], c)
+
+    # ---------- dismiss, delete, ownership ----------
+    ctl('/__reset')
+    SA, SB, SC = secret(), secret(), secret()
+    save(SA, ea); save(SB, eb); save(SC, entry(B_my, B_tw, contact='@third'))
+    pa, pb, pc = pid_of(SA), pid_of(SB), pid_of(SC)
+    check('A sees B and C', {x['pid'] for x in status(SA)['cands']} == {pb, pc})
+    check('dismiss works', dismiss(SA, pc)['state'] == 'dismissed')
+    check('dismissed one is gone for A', {x['pid'] for x in status(SA)['cands']} == {pb})
+    check('and A is gone for the one who was dismissed', {x['pid'] for x in status(SC)['cands']} == {pb} - {pb} or pa not in {x['pid'] for x in status(SC)['cands']})
+    check('someone else cannot delete my entry', post({'a': 'del', 's': secret()})['removed'] == 0)
+    check('still there', status(SA)['me'] is not None)
+    tick()
+    check('I can delete my entry', post({'a': 'del', 's': SB})['removed'] == 1)
+    check('deleted entry vanishes for others', status(SA)['cands'] == [])
+    check('deleted owner sees no entry', status(SB)['me'] is None)
+
+    # ---------- editing ----------
+    ctl('/__reset')
+    SA, SB = secret(), secret()
+    save(SA, ea); save(SB, eb); pa, pb = pid_of(SA), pid_of(SB)
+    confirm(SA, pb)
+    ea2 = {**ea, 'contact': '@new_handle'}
+    save(SA, ea2)
+    check('editing keeps one row per person', sum(1 for r in ctl('/__dump')[1:] if r[0]) == 2)
+    check('editing keeps the earlier confirmation', status(SA)['cands'][0]['state'] == 'sent')
+    confirm(SB, pa)
+    check('edited contact is the one revealed', status(SB)['cands'][0]['contact'] == '@new_handle')
+    ctl('/__hide?row=2')
+    check('moderator hide removes the entry from matching', status(SB)['cands'] == [])
+    save(SA, ea2)
+    check('editing does not un-hide', status(SB)['cands'] == [])
+
+    # ---------- limits and lifecycle ----------
+    ctl('/__reset')
+    s = secret(); save(s, ea)
+    r = post({'a': 'save', 's': s, 'e': ea})
+    check('per-person cooldown', r.get('e') == 'limit', r)
+    tick(6)
+    check('cooldown lifts', post({'a': 'save', 's': s, 'e': ea})['ok'])
+    ctl('/__reset')
+    ok = busy = 0
+    for i in range(24):
+        r = post({'a': 'save', 's': secret(), 'e': good(contact='@u%d' % i)})
         ok += r.get('ok') is True; busy += r.get('e') == 'busy'
-    check('global per-minute cap (30)', ok == 30 and busy == 5, (ok, busy))
+    check('global per-minute cap (20)', ok == 20 and busy == 4, (ok, busy))
     tick(61)
-    check('cap resets next minute', save(secret(), 'Later', 'IN', ['a'])['ok'])
+    check('cap resets next minute', save(secret(), good())['ok'])
 
-    # ---- moderation / lifecycle ----
     ctl('/__reset')
-    S5 = secret(); save(S5, 'Evil', 'IN', ['a']); tick()
-    S6 = secret(); save(S6, 'Good', 'IN', ['a']); tick()
-    check('both visible', len(match(['a'])['twins']) == 2)
-    ctl('/__hide?row=2'); tick(130)                              # cache TTL is 120 s
-    check('hidden row disappears after cache TTL', [t['n'] for t in match(['a'])['twins']] == ['Good'])
+    SA, SB = secret(), secret(); save(SA, ea); save(SB, eb); pb = pid_of(SB)
+    n = 0
+    for i in range(45):
+        r = dismiss(SA, pb) if i % 2 else confirm(SA, pb)
+        n += r.get('ok') is True
+        if not r.get('ok') and r.get('e') != 'gone': break
+    r = confirm(SA, pb)
+    check('daily action limit is enforced', r.get('e') in ('limit', 'gone') and n <= 40, (n, r))
+
+    ctl('/__reset')
     ctl('/__prop?k=PAUSED&v=1')
-    r = save(secret(), 'Paused', 'IN', ['a'])
-    check('pause blocks saves', r.get('e') == 'paused', r)
-    check('pause still allows lookups', match(['a'])['ok'])
-    ctl('/__prop?k=PAUSED&v=0')
-    tick()
-    check('resumed', save(secret(), 'Back', 'IN', ['a'])['ok'])
+    SA = secret()
+    check('pause blocks saves', save(SA, ea).get('e') == 'paused')
+    ctl('/__prop?k=PAUSED&v=0'); save(SA, ea)
+    check('resume works', status(SA)['me'] is not None)
     ctl('/__lock?fail=1')
-    check('lock timeout -> busy', save(secret(), 'Locky', 'IN', ['a']).get('e') == 'busy')
+    check('lock timeout -> busy', save(secret(), good()).get('e') == 'busy')
     ctl('/__lock?fail=0')
+    check('status works during a lock outage', status(SA)['ok'])
+    ctl('/__clock?add=%d' % (46 * 86400 * 1000))
+    check('entries expire after 45 days', status(SA)['me'] is None)
+    check('expired entries leave the stats', (ctl('/__clock?add=400000'), post({'a': 'stats'})['n'])[1] == 0)
 
-    ctl('/__clock?add=%d' % (91 * 86400 * 1000))
-    check('entries expire after 90 days', match(['a'])['twins'] == [])
-
-    # ---- name sanitising ----
+    # ---------- text sanitising ----------
     ctl('/__reset')
     S7 = secret()
-    check('slash left after stripping is rejected', bad(save(S7, '<b>x</b>', 'IN', ['a'])))
-    r = save(S7, '=SUM(1)\u202e<b>x\u200b ok', 'IN', ['a'])
+    r = save(S7, entry(side('IN', '=Chen‮nai<b>'), A_tw, contact='=+@h​andle'))
     row = ctl('/__dump')[1]
-    check('control/bidi/<> and formula chars stripped', r['ok'] and row[3] == 'SUM(1)bx ok', row[3])
-    check('no angle brackets or bidi stored', not any(c in row[3] for c in '<>\u202e\u200b'), row[3])
-    tick()
-    save(S7, 'my.spotify_id', 'IN', ['a'], link=1)
-    check('link flag kept for valid id', ctl('/__dump')[1][5] == '1')
-    tick()
-    save(S7, 'two words', 'IN', ['a'], link=1)
-    check('link flag dropped for invalid id', ctl('/__dump')[1][5] == '0')
+    check('sanitised entry saved', r['ok'], r)
+    check('no angle brackets, bidi or zero-width stored', not any(c in row[5] + row[4] for c in '<>‮​'), row)
+    check('leading formula characters stripped from contact, @ kept', row[4] == '@handle', row[4])
 
-    # ---- delete ----
-    tick()
-    save(S7, 'Gone', 'IN', ['a', 'b']); tick()
-    check('del own rows', post({'a': 'del', 's': S7})['removed'] == 2)
-    check('deleted not visible', match(['a', 'b'])['twins'] == [])
-
-    # ---- big bucket truncates under the 100KB cache limit ----
-    ctl('/__reset')
-    for i in range(1500):
-        # write straight through the API but bypass limits by moving the clock
-        if i % 25 == 0: tick(61)
-        tick(6)
-        save(secret(), 'User%05d-%s' % (i, 'x' * 15), 'IN', ['a'])
-    r = match(['a'])
-    check('1500-entry bucket still served', r['ok'] and r['total'] > 0, r.get('e'))
-    reads = ctl('/__calls')['sheetReads']
-    match(['a'])
-    check('second read served from cache (no extra sheet read)', ctl('/__calls')['sheetReads'] == reads, (reads, ctl('/__calls')))
-
-    # multi-byte names: 100 KB cache limit is in bytes, so the bucket must still be cacheable
-    ctl('/__reset')
-    for i in range(500):
-        if i % 25 == 0: tick(61)
-        tick(6)
-        assert save(secret(), '\u4e2d' * 29 + chr(0x4e00 + i % 50), 'IN', ['a'])['ok']
-    r = match(['a'])
-    check('CJK bucket served', r['ok'] and r['total'] > 100, r.get('e'))
-    reads = ctl('/__calls')['sheetReads']
-    match(['a'])
-    check('CJK bucket cached despite 3-byte characters', ctl('/__calls')['sheetReads'] == reads, (reads, ctl('/__calls')))
+    # ---------- capacity ----------
+    for _ in range(3): save(secret(), good(), base='http://localhost:8798')
+    r = save(secret(), good(), base='http://localhost:8798')
+    check('row cap refuses new people', r.get('e') == 'full', r)
 finally:
-    srv.terminate()
+    srv.terminate(); srv2.terminate()
 
 print('\nFAILED:' if fails else '\nALL PASSED', fails or '')
 sys.exit(1 if fails else 0)

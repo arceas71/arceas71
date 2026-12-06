@@ -1,43 +1,50 @@
 /**
- * Spotify Twins backend: Google Apps Script + a Google Sheet. Full setup: ../README.md
+ * Audio Twin Finder backend: Google Apps Script + a Google Sheet. Setup: ../README.md
+ *
+ * What it does
+ *  - Each person posts ONE private entry: what their Audio Twin card says about the twin
+ *    (country, city, age, star sign, the gift song) and the same facts about themselves.
+ *  - Two entries match when they mirror each other (my country = your twin country, and so on).
+ *  - Nothing is ever listed publicly. A person only sees "possible twins" with a list of
+ *    which clues matched, never the other person's raw details.
+ *  - A contact handle is revealed only when BOTH people confirm each other.
  *
  * Security model
  *  - Anyone can call this URL, so every input is validated and nothing is trusted.
- *  - The browser keeps a random secret. Only its SHA-256 hash is stored, so entries can't be
- *    edited or deleted by anyone else, and the hash is never sent back to anybody.
- *  - Song titles are never stored, only opaque hashed song keys.
- *  - Writes are rate limited, the sheet size is capped, entries expire after TTL_DAYS.
- *  - Kill switch: run pauseSignups() from the editor. Hide a row by typing x in column H.
+ *  - The browser keeps a random secret. Only its SHA-256 is stored, and it is never returned.
+ *  - Writes are rate limited, the sheet is size capped, entries expire after TTL_DAYS.
+ *  - Kill switch: run pauseSignups() from the editor. Hide a row by typing x in column D.
  */
 
 var SHEET_NAME = 'twins';
-var COLS = 8;                  // owner, key, rank, name, country, link, ts, hidden
-var MAX_ROWS = 20000;          // hard cap on stored rows
+var COLS = 8;                  // owner, pid, ts, hidden, contact, data, confirmed, dismissed
+var MAX_ROWS = 3000;           // hard cap on stored entries
 var MAX_SONGS = 5;
-var TTL_DAYS = 90;             // entries older than this are ignored (and purged by purgeExpired)
+var TTL_DAYS = 45;             // entries older than this are ignored (and purged by purgeExpired)
 var OWNER_COOLDOWN_S = 5;      // min seconds between saves from one secret
-var GLOBAL_SAVES_PER_MIN = 30; // all users together
-var CACHE_TTL_S = 120;         // per-song cache; hand edits in the sheet show up within this time
-var MAX_TWINS = 100;
-var MAX_BODY = 2000;
+var GLOBAL_SAVES_PER_MIN = 20; // all users together
+var ACTIONS_PER_WINDOW = 40;   // confirm + dismiss per secret per 6 hours
+var MAX_CANDS = 20;
+var MAX_LIST = 60;             // pids remembered per entry in confirmed / dismissed
+var MAX_BODY = 4000;
 var COUNTRIES = ('AD AE AF AG AI AL AM AO AR AS AT AU AW AX AZ BA BB BD BE BF BG BH BI BJ BL BM BN BO BQ BR BS BT BW BY BZ ' +
   'CA CC CD CF CG CH CI CK CL CM CN CO CR CU CV CW CX CY CZ DE DJ DK DM DO DZ EC EE EG EH ER ES ET FI FJ FK FM FO FR ' +
   'GA GB GD GE GF GG GH GI GL GM GN GP GQ GR GT GU GW GY HK HN HR HT HU ID IE IL IM IN IO IQ IR IS IT JE JM JO JP ' +
   'KE KG KH KI KM KN KP KR KW KY KZ LA LB LC LI LK LR LS LT LU LV LY MA MC MD ME MF MG MH MK ML MM MN MO MP MQ MR MS ' +
   'MT MU MV MW MX MY MZ NA NC NE NF NG NI NL NO NP NR NU NZ OM PA PE PF PG PH PK PL PM PN PR PS PT PW PY QA RE RO RS ' +
   'RU RW SA SB SC SD SE SG SH SI SJ SK SL SM SN SO SR SS ST SV SX SY SZ TC TD TG TH TJ TK TL TM TN TO TR TT TV TW TZ ' +
-  'UA UG US UY UZ VA VC VE VG VI VN VU WF WS YE YT ZA ZM ZW').split(' ');
+  'UA UG US UY UZ VA VC VE VG VI VN VU WF WS XK YE YT ZA ZM ZW').split(' ');
+var SIGNS = 'aries taurus gemini cancer leo virgo libra scorpio sagittarius capricorn aquarius pisces'.split(' ');
 
-// Same rules as the web page: control, zero-width and bidi characters and angle brackets are removed.
+// Control, zero-width and bidi characters and angle brackets are removed from all text.
 // (Numeric ranges on purpose: invisible characters are easy to mangle in source code.)
 var BAD_RANGES = [[0, 31], [60, 60], [62, 62], [127, 159], [0x200b, 0x200f], [0x2028, 0x202e], [0x2060, 0x206f], [0xfeff, 0xfeff]];
-var BAD_NAME = /:\/\/|www\.|\.com|[@\\\/]/i;
-var SPOTIFY_ID = /^[A-Za-z0-9._-]{2,30}$/;
+var BAD_TEXT = /:\/\/|www\.|\.com|[\\\/]/i;
 
 /* ---------- entry points ---------- */
 
 function doGet() {
-  return out({ ok: true, app: 'spotify-twins', v: 2 });
+  return out({ ok: true, app: 'audio-twin-finder', v: 3 });
 }
 
 function doPost(e) {
@@ -47,10 +54,13 @@ function doPost(e) {
     var req;
     try { req = JSON.parse(raw); } catch (x) { throw fail('bad', 'Bad request.'); }
     if (!req || typeof req !== 'object' || Array.isArray(req)) throw fail('bad', 'Bad request.');
-    if (req.a === 'match') return out(match(req));
     if (req.a === 'save') return out(save(req));
+    if (req.a === 'status') return out(status(req));
+    if (req.a === 'confirm') return out(act(req, 'confirm'));
+    if (req.a === 'dismiss') return out(act(req, 'dismiss'));
     if (req.a === 'del') return out(del(req));
-    if (req.a === 'ping') return out({ ok: true, v: 2 });
+    if (req.a === 'stats') return out(stats());
+    if (req.a === 'ping') return out({ ok: true, v: 3 });
     throw fail('bad', 'Bad request.');
   } catch (err) {
     if (err && err.twin) return out({ ok: false, e: err.code, m: err.msg });
@@ -69,17 +79,82 @@ function fail(code, msg) {
 
 /* ---------- validation ---------- */
 
-function parseKeys(v) {
-  if (!Array.isArray(v) || v.length < 1 || v.length > MAX_SONGS) throw fail('bad', 'Pick between 1 and ' + MAX_SONGS + ' songs.');
-  var seen = {};
-  var keys = [];
-  for (var i = 0; i < v.length; i++) {
-    var k = v[i];
-    if (typeof k !== 'string' || !/^[a-f0-9]{32}$/.test(k) || seen[k]) throw fail('bad', 'Bad song.');
-    seen[k] = true;
-    keys.push(k);
+function stripBad(str) {
+  var res = '';
+  for (var i = 0; i < str.length; i++) {
+    var c = str.charCodeAt(i);
+    var bad = false;
+    for (var j = 0; j < BAD_RANGES.length; j++) if (c >= BAD_RANGES[j][0] && c <= BAD_RANGES[j][1]) { bad = true; break; }
+    if (!bad) res += str.charAt(i);
   }
-  return keys;
+  return res;
+}
+
+function cleanText(v) {
+  return stripBad(String(v)).replace(/\s+/g, ' ').trim();
+}
+
+function parseCountry(v) {
+  if (typeof v !== 'string' || COUNTRIES.indexOf(v) === -1) throw fail('bad', 'Pick a country from the list.');
+  return v;
+}
+
+function parseCity(v) {
+  if (typeof v !== 'string') throw fail('bad', 'Add a city on both sides.');
+  var s = cleanText(v);
+  var len = Array.from(s).length;
+  if (len < 2 || len > 40 || BAD_TEXT.test(s) || s.indexOf('@') !== -1) throw fail('bad', 'Check the city names (2 to 40 characters, no links).');
+  return s;
+}
+
+function parseContact(v) {
+  if (typeof v !== 'string') throw fail('bad', 'Add a contact handle.');
+  var s = cleanText(v).replace(/^[=+\-\s]+/, '');
+  var len = Array.from(s).length;
+  if (len < 3 || len > 40) throw fail('bad', 'Your contact should be 3 to 40 characters.');
+  if (BAD_TEXT.test(s)) throw fail('bad', 'No links in the contact, just a handle like @name.');
+  return s;
+}
+
+function parseKey(k) {
+  if (typeof k !== 'string' || !/^[a-f0-9]{32}$/.test(k)) throw fail('bad', 'Bad song.');
+  return k;
+}
+
+function parsePid(v) {
+  if (typeof v !== 'string' || !/^[a-f0-9]{12}$/.test(v)) throw fail('bad', 'Bad request.');
+  return v;
+}
+
+function parseSide(o) {
+  if (!o || typeof o !== 'object') throw fail('bad', 'Fill in both sides.');
+  var age = 0;
+  if (o.age !== undefined && o.age !== null && o.age !== '') {
+    age = Number(o.age);
+    if (!isFinite(age) || age !== Math.floor(age) || age < 18 || age > 99) throw fail('bad', 'Ages must be between 18 and 99.');
+  }
+  var sign = '';
+  if (o.sign) {
+    sign = String(o.sign).toLowerCase();
+    if (SIGNS.indexOf(sign) === -1) throw fail('bad', 'Pick a star sign from the list.');
+  }
+  return { c: parseCountry(o.c), city: parseCity(o.city), age: age, sign: sign };
+}
+
+function parseEntry(e) {
+  if (!e || typeof e !== 'object') throw fail('bad', 'Bad request.');
+  if (e.adult !== true) throw fail('adult', 'Audio Twin is for people 18 and over.');
+  var my = parseSide(e.my);
+  var tw = parseSide(e.tw);
+  if (my.c === tw.c) throw fail('bad', 'Your twin is always in another country.');
+  var g = '';
+  if (e.g !== undefined && e.g !== null && e.g !== '') g = parseKey(e.g);
+  var t = [];
+  if (e.t !== undefined && e.t !== null) {
+    if (!Array.isArray(e.t) || e.t.length > MAX_SONGS) throw fail('bad', 'Add up to ' + MAX_SONGS + ' top songs.');
+    e.t.forEach(function (k) { k = parseKey(k); if (t.indexOf(k) === -1) t.push(k); });
+  }
+  return { data: { my: my, tw: tw, g: g, t: t }, contact: parseContact(e.contact) };
 }
 
 function sha256hex(str) {
@@ -94,33 +169,60 @@ function sha256hex(str) {
 
 function parseOwner(secret) {
   if (typeof secret !== 'string' || !/^[A-Za-z0-9_-]{43}$/.test(secret)) throw fail('bad', 'Bad request.');
-  var full = sha256hex(secret);
-  return { full: 'o' + full, short: full.slice(0, 32) };
+  var h = sha256hex(secret);
+  return { full: 'o' + h, short: h.slice(0, 32), pid: sha256hex('pid:' + h).slice(0, 12) };
 }
 
-function stripBad(str) {
-  var res = '';
-  for (var i = 0; i < str.length; i++) {
-    var c = str.charCodeAt(i);
-    var bad = false;
-    for (var j = 0; j < BAD_RANGES.length; j++) if (c >= BAD_RANGES[j][0] && c <= BAD_RANGES[j][1]) { bad = true; break; }
-    if (!bad) res += str.charAt(i);
+/* ---------- cities: a forgiving comparison (Bengaluru = Bangalore, Osaka-shi = Osaka) ---------- */
+
+var CITY_NOISE = { city: 1, shi: 1, ku: 1, district: 1, municipality: 1, metropolitan: 1, prefecture: 1, province: 1 };
+var CITY_ALIAS = {
+  bengaluru: 'bangalore', bangaluru: 'bangalore', bombay: 'mumbai', madras: 'chennai', calcutta: 'kolkata', newdelhi: 'delhi',
+  gurgaon: 'gurugram', poona: 'pune', trivandrum: 'thiruvananthapuram', cochin: 'kochi', baroda: 'vadodara', banaras: 'varanasi',
+  benares: 'varanasi', saigon: 'hochiminh', peking: 'beijing', canton: 'guangzhou', rangoon: 'yangon', constantinople: 'istanbul',
+  munchen: 'munich', koln: 'cologne', wien: 'vienna', roma: 'rome', milano: 'milan', firenze: 'florence', napoli: 'naples',
+  torino: 'turin', venezia: 'venice', praha: 'prague', warszawa: 'warsaw', lisboa: 'lisbon', moskva: 'moscow', kiev: 'kyiv',
+  nyc: 'newyork', la: 'losangeles', sf: 'sanfrancisco', dc: 'washington', washingtondc: 'washington', kl: 'kualalumpur',
+  cdmx: 'mexico', ciudaddemexico: 'mexico', stpetersburg: 'saintpetersburg', sanktpeterburg: 'saintpetersburg'
+};
+
+function normCity(s) {
+  var x = String(s).toLowerCase();
+  try { x = x.normalize('NFD'); } catch (e) { /* old runtime: keep as is */ }
+  var plain = '';
+  for (var i = 0; i < x.length; i++) {
+    var c = x.charCodeAt(i);
+    if (c >= 0x300 && c <= 0x36f) continue;   // combining accents
+    plain += x.charAt(i);
   }
-  return res;
+  var words = plain.split(/[^a-z0-9]+/).filter(function (w) { return w && !CITY_NOISE[w]; });
+  var key = words.join('');
+  if (!key) key = String(s).toLowerCase().replace(/\s+/g, '');   // non-Latin names are compared as typed
+  return CITY_ALIAS.hasOwnProperty(key) ? CITY_ALIAS[key] : key;
 }
 
-function parseName(v) {
-  if (typeof v !== 'string') throw fail('bad', 'Enter a name.');
-  var s = stripBad(v).replace(/\s+/g, ' ').trim().replace(/^[=+\-@\s]+/, '');
-  var len = Array.from(s).length;
-  if (len < 2 || len > 30) throw fail('bad', 'Use 2 to 30 characters for your name.');
-  if (BAD_NAME.test(s)) throw fail('bad', 'No links or @ in names, please.');
-  return s;
+function lev(a, b) {
+  if (a === b) return 0;
+  if (!a.length) return b.length;
+  if (!b.length) return a.length;
+  var prev = [], cur = [], i, j;
+  for (j = 0; j <= b.length; j++) prev[j] = j;
+  for (i = 1; i <= a.length; i++) {
+    cur[0] = i;
+    for (j = 1; j <= b.length; j++) {
+      cur[j] = Math.min(prev[j] + 1, cur[j - 1] + 1, prev[j - 1] + (a.charAt(i - 1) === b.charAt(j - 1) ? 0 : 1));
+    }
+    var t = prev; prev = cur; cur = t;
+  }
+  return prev[b.length];
 }
 
-function parseCountry(v) {
-  if (typeof v !== 'string' || COUNTRIES.indexOf(v) === -1) throw fail('bad', 'Pick a country.');
-  return v;
+function cityClose(x, y) {
+  if (!x || !y) return false;
+  if (x === y) return true;
+  var m = Math.max(x.length, y.length);
+  var d = lev(x, y);
+  return (m >= 5 && d <= 1) || (m >= 9 && d <= 2);
 }
 
 /* ---------- sheet helpers ---------- */
@@ -136,129 +238,128 @@ function ensureSheet() {
   if (!sh) {
     sh = ss.insertSheet(SHEET_NAME);
     sh.getRange('A:H').setNumberFormat('@');   // plain text: nothing is ever read as a formula or a number
-    sh.getRange(1, 1, 1, COLS).setValues([['owner', 'key', 'rank', 'name', 'country', 'link', 'ts', 'hidden (type x to hide)']]);
+    sh.getRange(1, 1, 1, COLS).setValues([['owner (hash)', 'pid', 'ts', 'hidden (type x to hide)', 'contact', 'data', 'confirmed', 'dismissed']]);
     sh.setFrozenRows(1);
   }
   return sh;
 }
 
-function liveCount(sh) {
+function ownerInfo(sh) {
   var last = sh.getLastRow();
-  if (last < 2) return { last: last, owners: [], blanks: [], used: 0 };
+  var info = { last: last, owners: [], blanks: [], used: 0 };
+  if (last < 2) return info;
   var col = sh.getRange(2, 1, last - 1, 1).getValues();
-  var owners = new Array(col.length);
-  var blanks = [];
-  var used = 0;
   for (var i = 0; i < col.length; i++) {
     var v = String(col[i][0]);
-    owners[i] = v;
-    if (v === '') blanks.push(i + 2); else used++;
+    info.owners.push(v);
+    if (v === '') info.blanks.push(i + 2); else info.used++;
   }
-  return { last: last, owners: owners, blanks: blanks, used: used };
+  return info;
 }
 
-function rowsOf(info, ownerFull) {
-  var rows = [];
-  for (var i = 0; i < info.owners.length; i++) if (info.owners[i] === ownerFull) rows.push(i + 2);
-  return rows;
+function rowOf(info, ownerFull) {
+  var i = info.owners.indexOf(ownerFull);
+  return i === -1 ? 0 : i + 2;
 }
 
-// CacheService limits values to 100 KB of bytes, not characters.
-function byteLen(str) {
-  return encodeURIComponent(str).replace(/%[0-9A-F]{2}/g, 'x').length;
+function splitList(v) {
+  var s = String(v || '');
+  return s ? s.split(',') : [];
 }
 
-function bucketKey(k) {
-  return 'b2:' + k;
-}
-
-function invalidate(keys) {
-  if (!keys.length) return;
-  CacheService.getScriptCache().removeAll(keys.map(bucketKey));
-}
-
-/* ---------- reading ---------- */
-
-function loadBuckets(keys) {
-  var cache = CacheService.getScriptCache();
-  var cached = cache.getAll(keys.map(bucketKey));
-  var buckets = {};
-  var missing = [];
-  keys.forEach(function (k) {
-    var hit = cached[bucketKey(k)];
-    var parsed = null;
-    if (hit) { try { parsed = JSON.parse(hit); } catch (x) { parsed = null; } }
-    if (parsed) buckets[k] = parsed; else missing.push(k);
-  });
-  if (!missing.length) return buckets;
-
-  var want = {};
-  missing.forEach(function (k) { want['k' + k] = []; });
-  var sh = ensureSheet();
+function readTable(sh) {
   var last = sh.getLastRow();
+  var table = [];
+  if (last < 2) return table;
   var cutoff = Date.now() - TTL_DAYS * 86400000;
-  if (last >= 2) {
-    var rows = sh.getRange(2, 1, last - 1, COLS).getValues();
-    for (var i = 0; i < rows.length; i++) {
-      var r = rows[i];
-      var bucket = want[String(r[1])];
-      if (!bucket || String(r[7]) !== '') continue;
-      var ts = Number(r[6]);
-      var rank = Number(r[2]);
-      if (!(ts > cutoff) || !(rank >= 1 && rank <= MAX_SONGS)) continue;
-      bucket.push([String(r[0]).slice(1, 33), rank, String(r[3]), String(r[4]), Number(r[5]) === 1 ? 1 : 0, ts]);
-    }
+  var rows = sh.getRange(2, 1, last - 1, COLS).getValues();
+  for (var i = 0; i < rows.length; i++) {
+    var r = rows[i];
+    if (String(r[0]) === '' || String(r[3]) !== '') continue;   // blank or hidden
+    var ts = Number(r[2]);
+    if (!(ts > cutoff)) continue;                                 // expired
+    var d;
+    try { d = JSON.parse(String(r[5])); } catch (x) { continue; }
+    if (!d || !d.my || !d.tw) continue;
+    if (!Array.isArray(d.t)) d.t = [];
+    if (typeof d.g !== 'string') d.g = '';
+    d.my.n = normCity(d.my.city);
+    d.tw.n = normCity(d.tw.city);
+    table.push({ row: i + 2, owner: String(r[0]), pid: String(r[1]), ts: ts, contact: String(r[4]), d: d, conf: splitList(r[6]), dis: splitList(r[7]) });
   }
-  var toCache = {};
-  missing.forEach(function (k) {
-    var list = want['k' + k];
-    list.sort(function (a, b) { return b[5] - a[5]; });
-    var json = JSON.stringify(list);
-    while (byteLen(json) > 90000 && list.length > 1) {
-      list = list.slice(0, Math.floor(list.length * 0.8));
-      json = JSON.stringify(list);
-    }
-    buckets[k] = list;
-    toCache[bucketKey(k)] = json;
-  });
-  try { cache.putAll(toCache, CACHE_TTL_S); } catch (x) { console.warn('cache put failed'); }
-  return buckets;
+  return table;
 }
 
-function match(req) {
-  var keys = parseKeys(req.k);
-  var me = req.s === undefined ? null : parseOwner(req.s);
-  var cc = req.cc === undefined ? null : parseCountry(req.cc);
-  var buckets = loadBuckets(keys);
-  var byOwner = {};
-  var listed = false;
-  keys.forEach(function (k, i) {
-    var list = buckets[k] || [];
-    for (var j = 0; j < list.length; j++) {
-      var row = list[j];
-      if (me && row[0] === me.short) { listed = true; continue; }
-      if (cc && row[3] !== cc) continue;
-      var t = byOwner[row[0]];
-      if (!t) t = byOwner[row[0]] = { n: row[2], c: row[3], l: row[4], t: row[5], m: [], pts: 0 };
-      t.m.push([i, row[1]]);
-      t.pts += 0.7 + 0.3 * (1 - Math.abs((i + 1) - row[1]) / (MAX_SONGS - 1));
-      if (row[5] > t.t) t.t = row[5];
-    }
-  });
-  var twins = Object.keys(byOwner).map(function (o) {
-    var t = byOwner[o];
-    return { n: t.n, c: t.c, l: t.l, t: t.t, m: t.m, p: Math.min(100, Math.round(100 * t.pts / keys.length)) };
-  });
-  twins.sort(function (a, b) { return b.p - a.p || b.m.length - a.m.length || b.t - a.t; });
-  var res = { ok: true, total: twins.length, twins: twins.slice(0, MAX_TWINS) };
-  if (me) res.listed = listed;
-  return res;
+function findByOwner(table, ownerFull) {
+  for (var i = 0; i < table.length; i++) if (table[i].owner === ownerFull) return table[i];
+  return null;
 }
 
-/* ---------- writing ---------- */
+/* ---------- matching ---------- */
+
+// a and b mirror each other when a's country is b's twin country and vice versa. Then count the clues.
+function compare(a, b) {
+  if (a.my.c !== b.tw.c || a.tw.c !== b.my.c) return null;
+  var why = [], bad = [], pts = 0;
+  function check(code, ok, w) { if (ok) { why.push(code); pts += w; } }
+  function exact(type, x, y, side, w) {
+    if (!x || !y) return;
+    if (x === y) { why.push(type + '_' + side); pts += w; } else bad.push(type + '_' + side);
+  }
+  function city(code, x, y) { if (cityClose(x, y)) { why.push(code); pts += 3; } else bad.push(code); }
+  city('city_a', a.tw.n, b.my.n);   // my twin's city is their city
+  city('city_b', a.my.n, b.tw.n);   // my city is their twin's city
+  exact('age', a.tw.age, b.my.age, 'a', 2);
+  exact('age', a.my.age, b.tw.age, 'b', 2);
+  exact('sign', a.tw.sign, b.my.sign, 'a', 1);
+  exact('sign', a.my.sign, b.tw.sign, 'b', 1);
+  check('gift_a', !!a.g && b.t.indexOf(a.g) !== -1, 3);   // my gift is one of their top songs
+  check('gift_b', !!b.g && a.t.indexOf(b.g) !== -1, 3);   // their gift is one of my top songs
+  var core = why.indexOf('city_a') !== -1 || why.indexOf('city_b') !== -1 || why.indexOf('gift_a') !== -1 || why.indexOf('gift_b') !== -1;
+  if (!core) return null;
+  var types = {};
+  why.forEach(function (w) { types[w.split('_')[0]] = 1; });
+  var n = Object.keys(types).length;
+  var tier = n >= 3 && !bad.length ? 'strong' : (n >= 2 && bad.length <= 1 ? 'good' : 'possible');
+  return { pts: pts, why: why, bad: bad, tier: tier };
+}
+
+function candidatesFor(me, table) {
+  var list = [];
+  table.forEach(function (b) {
+    if (b.pid === me.pid || me.dis.indexOf(b.pid) !== -1 || b.dis.indexOf(me.pid) !== -1) return;
+    var c = compare(me.d, b.d);
+    if (!c) return;
+    var sent = me.conf.indexOf(b.pid) !== -1;
+    var incoming = b.conf.indexOf(me.pid) !== -1;
+    var cand = { pid: b.pid, tier: c.tier, why: c.why, bad: c.bad, pts: c.pts, state: sent && incoming ? 'mutual' : (sent ? 'sent' : (incoming ? 'incoming' : 'new')) };
+    if (cand.state === 'mutual') cand.contact = b.contact;
+    list.push(cand);
+  });
+  var rank = { mutual: 0, incoming: 1, sent: 2, 'new': 3 };
+  list.sort(function (x, y) { return rank[x.state] - rank[y.state] || y.pts - x.pts; });
+  return list;
+}
+
+function publicCand(c) {
+  var o = { pid: c.pid, tier: c.tier, why: c.why, bad: c.bad, state: c.state };
+  if (c.contact) o.contact = c.contact;
+  return o;
+}
+
+/* ---------- limits, locks, versions ---------- */
 
 function isPaused() {
   return PropertiesService.getScriptProperties().getProperty('PAUSED') === '1';
+}
+
+function getVersion() {
+  return PropertiesService.getScriptProperties().getProperty('VER') || '0';
+}
+
+function bumpVersion() {
+  var p = PropertiesService.getScriptProperties();
+  p.setProperty('VER', String((Number(p.getProperty('VER')) || 0) + 1));
 }
 
 function takeLock() {
@@ -267,7 +368,7 @@ function takeLock() {
   return lock;
 }
 
-function rateLimit(owner) {
+function saveLimit(owner) {
   var cache = CacheService.getScriptCache();
   if (cache.get('r:' + owner.short)) throw fail('limit', 'Slow down a little and try again in a few seconds.');
   var bucket = 'g:' + Math.floor(Date.now() / 60000);
@@ -277,42 +378,83 @@ function rateLimit(owner) {
   cache.put('r:' + owner.short, '1', OWNER_COOLDOWN_S);
 }
 
-function writeRow(sh, row, values) {
-  sh.getRange(row, 1, 1, COLS).setValues([values]);
+function actionLimit(owner) {
+  var cache = CacheService.getScriptCache();
+  var key = 'a:' + owner.short + ':' + Math.floor(Date.now() / 21600000);
+  var n = Number(cache.get(key) || 0);
+  if (n >= ACTIONS_PER_WINDOW) throw fail('limit', 'That is enough for now. Please try again later.');
+  cache.put(key, String(n + 1), 21600);
 }
+
+/* ---------- actions ---------- */
 
 function save(req) {
   var owner = parseOwner(req.s);
-  var keys = parseKeys(req.k);
-  var name = parseName(req.n);
-  var cc = parseCountry(req.c);
-  var link = (req.l === 1 || req.l === true) && SPOTIFY_ID.test(name) ? 1 : 0;
-  if (isPaused()) throw fail('paused', 'New entries are paused right now. You can still look people up.');
-
+  var entry = parseEntry(req.e);
+  if (isPaused()) throw fail('paused', 'New entries are paused right now.');
   var lock = takeLock();
   try {
-    rateLimit(owner);
+    saveLimit(owner);
     var sh = ensureSheet();
-    var info = liveCount(sh);
-    var mine = rowsOf(info, owner.full);
-    if (info.used - mine.length + keys.length > MAX_ROWS) throw fail('full', 'The twins list is full right now.');
-
-    var oldKeys = mine.map(function (row) { return String(sh.getRange(row, 2).getValue()).slice(1); });
-    var slots = mine.slice(0, keys.length);
-    var free = info.blanks.filter(function (row) { return mine.indexOf(row) === -1; });
-    var next = info.last + 1;
-    while (slots.length < keys.length) slots.push(free.length ? free.shift() : next++);
-
-    var now = Date.now();
-    keys.forEach(function (k, i) {
-      writeRow(sh, slots[i], [owner.full, 'k' + k, String(i + 1), name, cc, String(link), String(now), '']);
-    });
-    mine.slice(keys.length).forEach(function (row) { sh.getRange(row, 1, 1, COLS).clearContent(); });
-    invalidate(keys.concat(oldKeys));
+    var info = ownerInfo(sh);
+    var row = rowOf(info, owner.full);
+    var hidden = '', conf = '', dis = '';
+    if (row) {
+      var old = sh.getRange(row, 1, 1, COLS).getValues()[0];
+      hidden = String(old[3]); conf = String(old[6]); dis = String(old[7]);   // editing never un-hides or forgets answers
+    } else {
+      if (info.used >= MAX_ROWS) throw fail('full', 'The finder is full right now. Please try again later.');
+      row = info.blanks.length ? info.blanks[0] : info.last + 1;
+    }
+    sh.getRange(row, 1, 1, COLS).setValues([[owner.full, owner.pid, String(Date.now()), hidden, entry.contact, JSON.stringify(entry.data), conf, dis]]);
+    bumpVersion();
   } finally {
     lock.releaseLock();
   }
-  return { ok: true };
+  return { ok: true, pid: owner.pid };
+}
+
+function status(req) {
+  var owner = parseOwner(req.s);
+  var ver = getVersion();
+  if (req.v !== undefined && String(req.v) === ver) return { ok: true, same: true, v: ver };   // nothing changed: cheap
+  var sh = ensureSheet();
+  if (!rowOf(ownerInfo(sh), owner.full)) return { ok: true, v: ver, me: null, cands: [], total: 0 };
+  var table = readTable(sh);
+  var me = findByOwner(table, owner.full);
+  if (!me) return { ok: true, v: ver, me: null, cands: [], total: 0 };
+  var cands = candidatesFor(me, table);
+  // "now" lets the page count the days left from the server's clock, not from a phone that may be set wrong
+  return { ok: true, v: ver, now: Date.now(), me: { pid: me.pid, ts: me.ts }, total: cands.length, cands: cands.slice(0, MAX_CANDS).map(publicCand) };
+}
+
+function act(req, kind) {
+  var owner = parseOwner(req.s);
+  var pid = parsePid(req.pid);
+  var lock = takeLock();
+  try {
+    actionLimit(owner);
+    var sh = ensureSheet();
+    var table = readTable(sh);
+    var me = findByOwner(table, owner.full);
+    if (!me) throw fail('gone', 'Your entry is not active. Add it again first.');
+    var cand = null;
+    candidatesFor(me, table).forEach(function (c) { if (c.pid === pid) cand = c; });
+    if (!cand) throw fail('gone', 'That match is no longer available.');
+    var conf = me.conf.filter(function (p) { return p !== pid; });
+    var dis = me.dis.filter(function (p) { return p !== pid; });
+    if (kind === 'confirm') conf.push(pid); else dis.push(pid);
+    sh.getRange(me.row, 7, 1, 2).setValues([[conf.slice(-MAX_LIST).join(','), dis.slice(-MAX_LIST).join(',')]]);
+    bumpVersion();
+    if (kind === 'dismiss') return { ok: true, state: 'dismissed' };
+    var res = { ok: true, state: cand.state === 'incoming' || cand.state === 'mutual' ? 'mutual' : 'sent' };
+    if (res.state === 'mutual') {
+      table.forEach(function (b) { if (b.pid === pid) res.contact = b.contact; });
+    }
+    return res;
+  } finally {
+    lock.releaseLock();
+  }
 }
 
 function del(req) {
@@ -321,18 +463,28 @@ function del(req) {
   var removed = 0;
   try {
     var sh = ensureSheet();
-    var mine = rowsOf(liveCount(sh), owner.full);
-    var oldKeys = mine.map(function (row) { return String(sh.getRange(row, 2).getValue()).slice(1); });
-    mine.forEach(function (row) { sh.getRange(row, 1, 1, COLS).clearContent(); });
-    invalidate(oldKeys);
-    removed = mine.length;
+    var row = rowOf(ownerInfo(sh), owner.full);
+    if (row) {
+      sh.getRange(row, 1, 1, COLS).clearContent();
+      removed = 1;
+      bumpVersion();
+    }
   } finally {
     lock.releaseLock();
   }
   return { ok: true, removed: removed };
 }
 
-/* ---------- owner tools: run these from the editor (Run button) ---------- */
+function stats() {
+  var cache = CacheService.getScriptCache();
+  var hit = cache.get('stats');
+  if (hit) return { ok: true, n: Number(hit) };
+  var n = readTable(ensureSheet()).length;
+  cache.put('stats', String(n), 300);
+  return { ok: true, n: n };
+}
+
+/* ---------- owner tools: run these from the editor (the play button) ---------- */
 
 function pauseSignups() { PropertiesService.getScriptProperties().setProperty('PAUSED', '1'); }
 function resumeSignups() { PropertiesService.getScriptProperties().deleteProperty('PAUSED'); }
@@ -345,10 +497,11 @@ function purgeExpired() {
     var last = sh.getLastRow();
     if (last < 2) return;
     var cutoff = Date.now() - TTL_DAYS * 86400000;
-    var ts = sh.getRange(2, 7, last - 1, 1).getValues();
+    var ts = sh.getRange(2, 3, last - 1, 1).getValues();
     for (var i = 0; i < ts.length; i++) {
       if (String(ts[i][0]) !== '' && Number(ts[i][0]) < cutoff) sh.getRange(i + 2, 1, 1, COLS).clearContent();
     }
+    bumpVersion();
   } finally {
     lock.releaseLock();
   }

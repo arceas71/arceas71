@@ -2,7 +2,8 @@
 // Control endpoints: /__reset /__clock?ms= /__prop?k=&v= /__dump /__lock?fail=1 /__calls
 const fs = require('fs'), vm = require('vm'), http = require('http'), crypto = require('crypto');
 const SRC = process.argv[2];
-const code = fs.readFileSync(SRC, 'utf8');
+let code = fs.readFileSync(SRC, 'utf8');
+if (process.env.MAX_ROWS) code = code.replace(/var MAX_ROWS = \d+;/, 'var MAX_ROWS = ' + Number(process.env.MAX_ROWS) + ';');   // test hook
 
 let clock, tabs, cacheStore, props, lockFail, calls;
 function reset() { clock = 1_800_000_000_000; tabs = {}; cacheStore = new Map(); props = {}; lockFail = false; calls = { sheetReads: 0, doPost: 0 }; }
@@ -71,7 +72,7 @@ http.createServer((req, res) => {
   if (u.pathname === '/__lock') { lockFail = u.searchParams.get('fail') === '1'; return send({ ok: 1 }); }
   if (u.pathname === '/__calls') return send(calls);
   if (u.pathname === '/__dump') return send(tabs.twins ? tabs.twins._rows : []);
-  if (u.pathname === '/__hide') { const r = Number(u.searchParams.get('row')); tabs.twins._rows[r - 1][7] = 'x'; return send({ ok: 1 }); }
+  if (u.pathname === '/__hide') { const r = Number(u.searchParams.get('row')); tabs.twins._rows[r - 1][3] = 'x'; return send({ ok: 1 }); }
   if (req.method === 'GET') return send(ctx.doGet({}).s);
   let body = '';
   req.on('data', c => body += c);
