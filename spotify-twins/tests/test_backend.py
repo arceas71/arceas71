@@ -135,14 +135,18 @@ try:
     def cands_for(e, label=None):
         s = secret(); save(s, e); return status(s)['cands']
     check('wrong country pair -> none', cands_for(entry(side('US', 'Austin'), side('DE', 'Berlin'))) == [])
-    check('one country wrong -> none', cands_for(entry(side('JP', 'Osaka'), side('FR', 'Paris'))) == [])
+    c = cands_for(entry(side('JP', 'Osaka'), side('FR', 'Paris')))
+    check("one way only (a twin who isn't mine): A's card describes them -> listed with one clue and no cross",
+          len(c) == 1 and c[0]['why'] == ['city_b'] and c[0]['bad'] == [] and c[0]['tier'] == 'possible', c)
     check('countries ok but cities differ -> none', cands_for(entry(side('JP', 'Kyoto'), side('IN', 'Kochi'))) == [])
     c = cands_for(entry(side('JP', 'Osaka'), side('IN', 'Chennai')))
     check('cities only -> possible', len(c) == 1 and c[0]['tier'] == 'possible', c)
+    c = cands_for(entry(side('JP', 'Osaka', 31, 'virgo'), side('IN', 'Chennai', 25, 'leo')))
+    check('a real age mismatch -> still listed, flagged, one tier down', len(c) == 1 and 'age_b' in c[0]['bad'] and c[0]['tier'] == 'good', c)
     c = cands_for(entry(side('JP', 'Osaka', 29, 'virgo'), side('IN', 'Chennai', 25, 'leo')))
-    check('one wrong age -> still listed with a mismatch', len(c) == 1 and 'age_b' in c[0]['bad'] or 'age_a' in c[0]['bad'], c)
+    check('ages one year apart count as close, not as a mismatch', len(c) == 1 and 'agec_b' in c[0]['why'] and c[0]['bad'] == [] and c[0]['tier'] == 'strong', c)
     c = cands_for(entry(side('JP', 'Tokyo'), side('IN', 'Mumbai'), g='gift-for-b', t=['x']))
-    check('gift alone (cities off) is not enough', c == [] or c[0]['tier'] == 'possible', c)
+    check('gift alone (cities off) is only possible', len(c) == 1 and c[0]['tier'] == 'possible' and c[0]['why'] == ['gift_a'], c)
     c = cands_for(entry(side('JP', 'Tokyo'), side('IN', 'Mumbai'), g='a-top-1', t=['gift-from-b']))
     check('gift both ways links people even if cities were typed differently', len(c) == 1 and set(c[0]['why']) == {'gift_a', 'gift_b'}, c)
 
@@ -167,8 +171,44 @@ try:
     S1 = secret(); save(S1, entry(side('IN', 'Chennai'), side('US', 'Austin')))
     s = secret(); save(s, entry(side('US', 'Austin'), side('IN', 'Kochi')))
     c = status(s)['cands']
-    check('one city fits, the other does not -> possible, with a mismatch flag',
-          len(c) == 1 and c[0]['tier'] == 'possible' and c[0]['why'] == ['city_b'] and c[0]['bad'] == ['city_a'], c)
+    check('one city fits, the other does not -> possible, and the failed side adds no cross',
+          len(c) == 1 and c[0]['tier'] == 'possible' and c[0]['why'] == ['city_b'] and c[0]['bad'] == [], c)
+
+    # ---------- Spotify twins are not always mutual: either person's card describing the other is enough ----------
+    ctl('/__reset')
+    SA, SD = secret(), secret()
+    save(SA, ea)   # A lives in India (Chennai, 25, leo); A's card says Japan (Osaka, 28, virgo) and a gift song
+    ed = entry(side('JP', 'Osaka', 28, 'virgo'), side('FR', 'Paris', 33, 'aries'), t=['gift-from-b'], contact='@osaka_d')   # D is that person, but D's own twin is somebody else
+    save(SD, ed)
+    ra, rd = status(SA), status(SD)
+    check("one-way: A sees D, because A's card describes D",
+          len(ra['cands']) == 1 and set(ra['cands'][0]['why']) == {'city_a', 'age_a', 'sign_a', 'gift_a'} and ra['cands'][0]['bad'] == [] and ra['cands'][0]['tier'] == 'strong', ra)
+    check("one-way: D sees A with the mirrored codes (A's card is about D)",
+          len(rd['cands']) == 1 and set(rd['cands'][0]['why']) == {'city_b', 'age_b', 'sign_b', 'gift_b'} and rd['cands'][0]['bad'] == [] and rd['cands'][0]['tier'] == 'strong', rd)
+    pa, pd = ra['me']['pid'], rd['me']['pid']
+    confirm(SA, pd)
+    r = confirm(SD, pa)
+    check('one-way pair swaps contacts when both say yes', r.get('state') == 'mutual' and r.get('contact') == '@arceas', r)
+    check("A gets D's contact", status(SA)['cands'][0].get('contact') == '@osaka_d')
+
+    def seen_by_a(e):
+        ctl('/__reset'); sa, sx = secret(), secret(); save(sa, ea); save(sx, e)
+        mine, theirs = status(sa)['cands'], status(sx)['cands']
+        assert len(mine) == len(theirs), ('not symmetric', mine, theirs)   # if A can see X, X can see A
+        return mine
+    my = lambda city, age=None, sign=None, **kw: entry(side('JP', city, age, sign), side('FR', 'Paris'), **kw)
+    check('right city, wrong age AND wrong sign -> not shown', seen_by_a(my('Osaka', 40, 'aries')) == [])
+    c = seen_by_a(my('Osaka', 28, 'aries'))
+    check('right city and age, wrong sign -> good, flagged', len(c) == 1 and c[0]['tier'] == 'good' and c[0]['bad'] == ['sign_a'] and set(c[0]['why']) == {'city_a', 'age_a'}, c)
+    check('right city, wrong sign, nothing else -> not shown', seen_by_a(my('Osaka', None, 'aries')) == [])
+    c = seen_by_a(my('Osaka', 29, 'virgo'))
+    check('right city, sign, age one year off -> strong with a close-age clue', len(c) == 1 and c[0]['tier'] == 'strong' and set(c[0]['why']) == {'city_a', 'agec_a', 'sign_a'}, c)
+    c = seen_by_a(my('Kyoto', 28, 'virgo'))
+    check('city differs but age and sign both fit -> listed as possible only', len(c) == 1 and c[0]['tier'] == 'possible' and set(c[0]['why']) == {'age_a', 'sign_a'} and c[0]['bad'] == ['city_a'], c)
+    check('city differs and only the age fits -> not shown', seen_by_a(my('Kyoto', 28)) == [])
+    c = seen_by_a(my('Kyoto', t=['gift-from-b']))
+    check("city differs but A's gift song is in their top songs -> possible", len(c) == 1 and c[0]['tier'] == 'possible' and c[0]['why'] == ['gift_a'], c)
+    check('wrong country for the card -> not shown', seen_by_a(entry(side('DE', 'Berlin', 28, 'virgo'), side('FR', 'Paris'))) == [])
 
     # ---------- dismiss, delete, ownership ----------
     ctl('/__reset')

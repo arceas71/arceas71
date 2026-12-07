@@ -1,8 +1,8 @@
 # Audio Twin Finder
 
 Spotify Wrapped pairs you with an **Audio Twin**, a stranger in another country, and then gives you no way to say hi.
-This page fixes that. You copy what your card says about your twin, add the same facts about yourself, and if your
-twin does the same, you find each other. You swap contacts only when **both** of you say yes.
+This page fixes that. You type what your card says about your twin, add the same facts about yourself, and if your
+twin is here too, you match. You swap contacts only when **both** of you say yes.
 
 > **This page is vibe coded.** It was built fast with AI, so it probably has bugs and holes.
 > Real devs, please help: issues and pull requests are very welcome (see [Help wanted](#help-wanted)).
@@ -12,20 +12,23 @@ Unofficial: not affiliated with or endorsed by Spotify.
 
 ## How it works
 
-Spotify's card tells you things about your twin: their **city**, **age**, **star sign**, and a **gift song** from their top songs.
-Your twin's card tells them the same about you. So two people who really are twins can confirm each other:
+Spotify's card tells you things about your twin: their **city** (the nearest one), **age**, **star sign**, and a **gift song**
+from their top songs. It also shows when they listen and when they joined, which this page does not use.
 
 - You enter your twin's details (step 1) and your own (step 2).
-- Two entries **mirror** each other when each person's twin country is the other's own country.
-  Then the page counts clues: my twin's city is your city, my city is your twin's city, same for age and star sign,
-  and my gift song is one of your top songs (and the other way round).
-- A match needs at least one strong clue (a city or a song). Matches are shown as **Strong**, **Good** or **Possible**,
-  with a tick for every clue that fits and a cross for any that does not. Nobody's raw details are ever shown.
+- **Twins are not always mutual.** Spotify has said a twin is picked for each listener on their own, so your twin may have a
+  different twin. So you do not both have to enter each other. Two entries match when **either** person's card describes the other:
+  the card's country is the other person's country, then the page counts clues (city, age, star sign, and the gift song being one
+  of the other person's top songs). If both cards fit each other, that is just extra proof.
+- A match needs a city or a song, or age and star sign together. Age and star sign that clearly disagree remove a match.
+  Matches are shown as **Strong**, **Good** or **Possible**, with a tick for every clue that fits and a cross for a clue that does not.
+  Nobody's raw details are ever shown.
 - Press **Yes, that's them**. If they press it too, both of you see each other's contact (an Instagram or Discord handle, say).
   **Not them** hides that person for good, on both sides.
 
-Cities are compared loosely (accents, `Bengaluru`/`Bangalore`, `Osaka`/`Osaka-shi`, small typos). Adding age, star sign and
-your top songs makes false matches much less likely.
+Cities are compared loosely (accents, `Bengaluru`/`Bangalore`, `Osaka`/`Osaka-shi`, small typos), and a city that does not
+match is only a soft miss, because the card shows the nearest city and small towns differ. Ages one year apart count as close.
+Adding age, star sign and your top songs makes false matches much less likely.
 
 ## Files
 
@@ -95,9 +98,13 @@ Anyone can call the Apps Script URL, so nothing the browser says is trusted.
 - Apps Script cannot see IP addresses, so there is **no per-person rate limit**. A determined spammer can use up the global
   limits and annoy real users. Bad rows can be hidden by hand (column D).
 - The Apps Script URL is public by design and cannot be restricted to this website.
+- Matching can be probed. Someone who adds fake entries can learn whether anyone with certain details (country, city, age, star sign)
+  is listed, one guess at a time, within the rate limits above. Nobody's contact or raw entry is ever returned.
 - Nothing is verified. Anyone can type any details or any contact handle. The match is a good guess from what people type,
   not proof. Strangers are strangers: share only what you are comfortable with.
-- Matching only works if your twin also uses this page. Spotify gives no way to tell them.
+- Matching only works if your twin also uses this page, and Spotify gives no way to tell them. Bigger twin finders exist with far
+  more users, so a new page starts empty: share it.
+- Because Spotify's twins may not be mutual, a match can be one-way: your card describes them, but their card describes someone else.
 - GitHub Pages cannot send HTTP headers, so the CSP is a meta tag (no `frame-ancestors`). A script handles framing instead.
 - Apps Script has daily quotas. A very popular page will hit them. The page polls every 30 seconds while open and stops after
   about 20 minutes.
@@ -122,6 +129,7 @@ Needs Node 18+, Python 3.9+ and Playwright with Chromium. See `tests/README.md`.
 - A bot check (for example Cloudflare Turnstile verified in the script) and per-IP limits through a small proxy.
 - A real security review of `Code.gs`, `app.js`, `songs.js` and the sandboxed search frame.
 - Trying it against the live Apps Script and the live iTunes API, and other browsers.
+- Using the card's listening time and join date as extra clues (the page does not ask for them, to keep the form short).
 - Screen reader testing, translations, and the Audio Twin card wording in other languages.
 - Running the tests in CI.
 - Moving off Apps Script to something with real-time updates.

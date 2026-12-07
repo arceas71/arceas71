@@ -4,7 +4,8 @@
  * What it does
  *  - Each person posts ONE private entry: what their Audio Twin card says about the twin
  *    (country, city, age, star sign, the gift song) and the same facts about themselves.
- *  - Two entries match when they mirror each other (my country = your twin country, and so on).
+ *  - Spotify's twins are NOT always mutual, so an entry matches another when EITHER person's twin card
+ *    describes the other one (country, then city, age, star sign, gift song). Both ways is a bonus.
  *  - Nothing is ever listed publicly. A person only sees "possible twins" with a list of
  *    which clues matched, never the other person's raw details.
  *  - A contact handle is revealed only when BOTH people confirm each other.
@@ -297,31 +298,49 @@ function findByOwner(table, ownerFull) {
 
 /* ---------- matching ---------- */
 
-// a and b mirror each other when a's country is b's twin country and vice versa. Then count the clues.
-function compare(a, b) {
-  if (a.my.c !== b.tw.c || a.tw.c !== b.my.c) return null;
-  var why = [], bad = [], pts = 0;
-  function check(code, ok, w) { if (ok) { why.push(code); pts += w; } }
-  function exact(type, x, y, side, w) {
-    if (!x || !y) return;
-    if (x === y) { why.push(type + '_' + side); pts += w; } else bad.push(type + '_' + side);
+// Spotify says an Audio Twin is picked for each listener on their own and "may not be mutual": my twin can be you
+// while your twin is somebody else. So two entries can fit each other in two separate ways, and either one is enough:
+//   side 'a': a's twin card describes b (a's twin country is b's own country, then city, age, sign, gift song fit b)
+//   side 'b': b's twin card describes a
+// Both fitting is a bonus (a true two-way pair). A side that does not fit adds no clues and no crosses.
+var KIND = { city: 'city', age: 'age', agec: 'age', sign: 'sign', gift: 'gift' };
+
+function kindsOf(why) {
+  var kinds = {};
+  why.forEach(function (w) { kinds[KIND[w.split('_')[0]]] = 1; });
+  return kinds;
+}
+
+function finding(x, y, side) {
+  if (x.tw.c !== y.my.c) return null;
+  var why = [], bad = [], pts = 0, hard = 0;
+  if (cityClose(x.tw.n, y.my.n)) { why.push('city_' + side); pts += 3; } else bad.push('city_' + side);   // the card shows the NEAREST city, so a miss is soft
+  if (x.tw.age && y.my.age) {
+    var d = Math.abs(x.tw.age - y.my.age);
+    if (d === 0) { why.push('age_' + side); pts += 2; }
+    else if (d === 1) { why.push('agec_' + side); pts += 1; }   // a birthday in between can put two cards one year apart
+    else { bad.push('age_' + side); hard++; }
   }
-  function city(code, x, y) { if (cityClose(x, y)) { why.push(code); pts += 3; } else bad.push(code); }
-  city('city_a', a.tw.n, b.my.n);   // my twin's city is their city
-  city('city_b', a.my.n, b.tw.n);   // my city is their twin's city
-  exact('age', a.tw.age, b.my.age, 'a', 2);
-  exact('age', a.my.age, b.tw.age, 'b', 2);
-  exact('sign', a.tw.sign, b.my.sign, 'a', 1);
-  exact('sign', a.my.sign, b.tw.sign, 'b', 1);
-  check('gift_a', !!a.g && b.t.indexOf(a.g) !== -1, 3);   // my gift is one of their top songs
-  check('gift_b', !!b.g && a.t.indexOf(b.g) !== -1, 3);   // their gift is one of my top songs
-  var core = why.indexOf('city_a') !== -1 || why.indexOf('city_b') !== -1 || why.indexOf('gift_a') !== -1 || why.indexOf('gift_b') !== -1;
-  if (!core) return null;
-  var types = {};
-  why.forEach(function (w) { types[w.split('_')[0]] = 1; });
-  var n = Object.keys(types).length;
-  var tier = n >= 3 && !bad.length ? 'strong' : (n >= 2 && bad.length <= 1 ? 'good' : 'possible');
-  return { pts: pts, why: why, bad: bad, tier: tier };
+  if (x.tw.sign && y.my.sign) {
+    if (x.tw.sign === y.my.sign) { why.push('sign_' + side); pts += 1; } else { bad.push('sign_' + side); hard++; }
+  }
+  if (x.g && y.t.indexOf(x.g) !== -1) { why.push('gift_' + side); pts += 3; }
+  var kinds = kindsOf(why);
+  var n = Object.keys(kinds).length;
+  if (!(kinds.city || kinds.gift || (kinds.age && kinds.sign))) return null;   // a city or a song, or at least age and star sign together
+  if (hard > 1 || (hard === 1 && n < 2)) return null;                          // age and sign both wrong, or one wrong with nothing else to go on
+  return { why: why, bad: bad, pts: pts };
+}
+
+function compare(a, b) {
+  var p = finding(a, b, 'a'), q = finding(b, a, 'b');
+  if (!p && !q) return null;
+  var why = (p ? p.why : []).concat(q ? q.why : []);
+  var bad = (p ? p.bad : []).concat(q ? q.bad : []);
+  var kinds = kindsOf(why), n = Object.keys(kinds).length;
+  var solid = !!(kinds.city || kinds.gift);   // age and sign alone never rise above "possible"
+  var tier = !solid ? 'possible' : (n >= 3 && !bad.length ? 'strong' : (n >= 2 && bad.length <= 1 ? 'good' : 'possible'));
+  return { pts: (p ? p.pts : 0) + (q ? q.pts : 0), why: why, bad: bad, tier: tier };
 }
 
 function candidatesFor(me, table) {

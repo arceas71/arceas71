@@ -11,7 +11,7 @@ Everything runs offline against mocks:
 Needs Node 18+, Python 3.9+ and `pip install playwright` then `playwright install chromium`
 (or set `CHROME_PATH` to an existing Chrome).
 
-    python3 tests/test_backend.py     # API: validation, ownership, mirror matching, confirm flow, limits, expiry, moderation
+    python3 tests/test_backend.py     # API: validation, ownership, matching (one-way and two-way), confirm flow, limits, expiry, moderation
     python3 tests/test_site.py        # one person's whole journey: form, song pickers, matches, confirm, polling, reload, remove
     python3 tests/test_site_edge.py   # hostile server data, bad storage, outages, setup mistakes, song search isolation, framing
     python3 tests/test_site_view.py   # phone and desktop layouts, keyboard, accessibility, contrast, reduced motion, screenshots

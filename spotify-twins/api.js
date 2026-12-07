@@ -36,7 +36,7 @@
   /* ---------- response cleaning ---------- */
   const TIERS = ['strong', 'good', 'possible'];
   const STATES = ['new', 'sent', 'incoming', 'mutual'];
-  const CODES = ['city_a', 'city_b', 'age_a', 'age_b', 'sign_a', 'sign_b', 'gift_a', 'gift_b'];
+  const CODES = ['city_a', 'city_b', 'age_a', 'age_b', 'agec_a', 'agec_b', 'sign_a', 'sign_b', 'gift_a', 'gift_b'];
   const pickCodes = (a) => (Array.isArray(a) ? a.filter((x, i) => CODES.indexOf(x) >= 0 && a.indexOf(x) === i) : []);
 
   function cleanCand(c) {

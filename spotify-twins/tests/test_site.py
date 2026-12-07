@@ -19,7 +19,7 @@ with Servers(), sync_playwright() as p:
 
     # ---------- first look ----------
     page.goto(WEB + '/index.html')
-    check('title', page.title() == 'Audio Twin Finder')
+    check('title', page.title() == 'Find your Spotify Audio Twin')
     check('setup banner hidden when the URL is configured', page.locator('#setup').is_hidden())
     check('my country is guessed from the browser language', page.input_value('#myCc') == 'IN')
     check('country lists are complete', page.locator('#twCc option').count() > 230)
@@ -118,9 +118,12 @@ with Servers(), sync_playwright() as p:
 
     # ---------- other people are already there ----------
     bob_s, bob_pid = seed(side('JP', 'Osaka', 27, 'gemini'), side('IN', 'Mumbai', 25, 'leo'), '@bob_osaka', gift='Levitating', tops=['Starboy', 'Heat Waves'])
-    cara_s, cara_pid = seed(side('JP', 'Osaka-shi'), side('IN', 'Pune', 25), '@cara_jp')
-    eve_s, eve_pid = seed(side('JP', 'Kyoto'), side('IN', 'Mumbai'), '@eve_kyoto')
-    dan_s, dan_pid = seed(side('FR', 'Paris'), side('IN', 'Mumbai'), '@dan_paris')
+    # cara: my card describes her (city, age fit; her sign does not). Her own twin card is about someone in Pune, so it is not about me.
+    cara_s, cara_pid = seed(side('JP', 'Osaka-shi', 27, 'cancer'), side('IN', 'Pune', 25), '@cara_jp')
+    # eve: her card could be about me (gift song fits) but her twin lives in Pune, not my city. My card is not about her at all.
+    eve_s, eve_pid = seed(side('FR', 'Paris'), side('IN', 'Pune'), '@eve_paris', gift='Blinding Lights')
+    # dan: nothing to do with me, in either direction
+    dan_s, dan_pid = seed(side('FR', 'Paris'), side('DE', 'Berlin'), '@dan_paris')
 
     # ---------- find the twin ----------
     page.click('#go')
@@ -132,9 +135,11 @@ with Servers(), sync_playwright() as p:
     c = [page.locator('#cands .cand').nth(i) for i in range(3)]
     txt0 = c[0].inner_text()
     check('strong card: all eight clues match and read as four lines, none contradict', c[0].locator('.clues li.ok').count() == 4 and c[0].locator('.clues li.no').count() == 0
-          and all(w in txt0 for w in ['Both cities match', 'Each gift song', 'Both ages match', 'Both star signs match']), txt0)
-    check('good card: two clues match, the other city does not fit', c[1].locator('.clues li.ok').count() == 2 and c[1].locator('.clues li.no').count() == 1 and 'Your city is not the one on their card' in c[1].inner_text(), c[1].inner_text())
-    check('possible card: one match, one mismatch', c[2].locator('.clues li.ok').count() == 1 and c[2].locator('.clues li.no').count() == 1 and 'Their city is not the one on your card' in c[2].inner_text(), c[2].inner_text())
+          and all(w in txt0 for w in ['Both cities match', 'Both gift songs match', 'Both ages match', 'Both star signs match']), txt0)
+    check('good card (my card describes her): two clues match, her sign does not fit', c[1].locator('.clues li.ok').count() == 2 and c[1].locator('.clues li.no').count() == 1
+          and "Their star sign isn't the one on your card" in c[1].inner_text() and 'Their city is on your card' in c[1].inner_text(), c[1].inner_text())
+    check('possible card (her card describes me): one match, one mismatch, worded the other way round', c[2].locator('.clues li.ok').count() == 1 and c[2].locator('.clues li.no').count() == 1
+          and "Your city isn't the one on their card" in c[2].inner_text() and 'Their gift song is one of your top songs' in c[2].inner_text(), c[2].inner_text())
     shown = page.inner_text('#results').lower()
     check('nothing about other people is shown, only clue results', not any(w in shown for w in ['bob', 'cara', 'pune', 'kyoto', 'paris', '@']), shown)
     saves = wire.of('save')

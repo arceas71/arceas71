@@ -8,28 +8,31 @@
 
   const TIER = { strong: 'Strong match', good: 'Good match', possible: 'Possible match' };
   const STATE = { new: '', sent: 'Waiting for them', incoming: 'They said yes', mutual: 'Matched' };
+  // "a" = your card describes them, "b" = their card describes you. Spotify twins are not always mutual, so one is enough.
   const WHY = {
-    city_a: 'Their city is the one on your card',
-    city_b: 'Your city is the one on their card',
-    gift_a: 'The gift song you got is one of their top songs',
-    gift_b: 'The gift song they got is one of your top songs',
-    age_a: 'Their age is the one on your card',
-    age_b: 'Your age is the one on their card',
-    sign_a: 'Their star sign is the one on your card',
-    sign_b: 'Your star sign is the one on their card'
+    city_a: "Their city is on your card",
+    city_b: "Your city is on their card",
+    gift_a: "Your gift song is one of their top songs",
+    gift_b: "Their gift song is one of your top songs",
+    age_a: "Their age is on your card",
+    age_b: "Your age is on their card",
+    agec_a: "Their age is within a year of your card",
+    agec_b: "Your age is within a year of their card",
+    sign_a: "Their star sign is on your card",
+    sign_b: "Your star sign is on their card"
   };
   const BAD = {
-    city_a: 'Their city is not the one on your card',
-    city_b: 'Your city is not the one on their card',
-    age_a: 'Their age is not the one on your card',
-    age_b: 'Your age is not the one on their card',
-    sign_a: 'Their star sign is not the one on your card',
-    sign_b: 'Your star sign is not the one on their card'
+    city_a: "Their city isn't the one on your card",
+    city_b: "Your city isn't the one on their card",
+    age_a: "Their age isn't the one on your card",
+    age_b: "Your age isn't the one on their card",
+    sign_a: "Their star sign isn't the one on your card",
+    sign_b: "Your star sign isn't the one on their card"
   };
   // when a clue fits (or fails) in both directions it takes one line, not two
   const KINDS = [
     { k: 'city', both: 'Both cities match', none: 'Neither city matches' },
-    { k: 'gift', both: "Each gift song is one of the other person's top songs" },
+    { k: 'gift', both: 'Both gift songs match' },
     { k: 'age', both: 'Both ages match', none: 'Neither age matches' },
     { k: 'sign', both: 'Both star signs match', none: 'Neither star sign matches' }
   ];
@@ -125,6 +128,10 @@
         const okA = c.why.indexOf(a) >= 0, okB = c.why.indexOf(b) >= 0, noA = c.bad.indexOf(a) >= 0, noB = c.bad.indexOf(b) >= 0;
         if (okA && okB) yes.push(t.both);
         else { if (okA) yes.push(WHY[a]); if (okB) yes.push(WHY[b]); }
+        if (t.k === 'age') {   // one year apart is shown on its own line, never merged
+          if (c.why.indexOf('agec_a') >= 0) yes.push(WHY.agec_a);
+          if (c.why.indexOf('agec_b') >= 0) yes.push(WHY.agec_b);
+        }
         if (noA && noB && t.none) no.push(t.none);
         else { if (noA && BAD[a]) no.push(BAD[a]); if (noB && BAD[b]) no.push(BAD[b]); }
       });

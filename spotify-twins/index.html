@@ -7,11 +7,11 @@
 <meta name="viewport" content="width=device-width, initial-scale=1, viewport-fit=cover">
 <meta name="color-scheme" content="dark">
 <meta name="theme-color" content="#000000">
-<title>Audio Twin Finder</title>
-<meta name="description" content="Spotify Wrapped pairs you with an Audio Twin but gives you no way to say hi. Add what your card says and find each other. Free, no login, 18+.">
+<title>Find your Spotify Audio Twin</title>
+<meta name="description" content="Spotify gives you an Audio Twin but no way to say hi. Type what your card says and get matched if they're here too. Free, no login, 18+.">
 <meta property="og:type" content="website">
 <meta property="og:title" content="Find your Spotify Audio Twin">
-<meta property="og:description" content="Add what your Wrapped card says about your twin. If they do the same, you find each other.">
+<meta property="og:description" content="Type what your Wrapped card says about your twin. If they're here too, you match.">
 <meta name="twitter:card" content="summary">
 <link rel="icon" href="icon.svg" type="image/svg+xml">
 <link rel="stylesheet" href="style.css">
@@ -27,14 +27,8 @@
 
 <main id="main" class="layout">
   <section class="panel" aria-labelledby="title">
-    <p class="eyebrow">Spotify Wrapped</p>
-    <h1 id="title">Find your<br>Audio Twin.</h1>
-    <p class="lede">Spotify pairs you with a stranger in another country, then gives you no way to say hi. Add what your card says. If your twin does the same, you find each other.</p>
-    <ol class="steps">
-      <li><b>1</b><span>Copy your twin's details from your card.</span></li>
-      <li><b>2</b><span>Add the same about you.</span></li>
-      <li><b>3</b><span>If you both say yes, you swap contacts.</span></li>
-    </ol>
+    <h1 id="title">Find your Spotify<br>Audio Twin.</h1>
+    <p class="lede">Type what your card says about your twin, and about you. If they're here too, you match.</p>
     <p id="joined" class="joined" hidden></p>
 
     <noscript><p class="msg err">This page needs JavaScript to work.</p></noscript>
@@ -42,16 +36,15 @@
 
     <form id="f" novalidate autocomplete="off">
       <div class="block" role="group" aria-labelledby="twinH">
-        <p class="step">Step 1</p>
         <h2 id="twinH">Your twin</h2>
-        <p class="sub">Copy what your Audio Twin card says about them.</p>
+        <p class="sub">What your card says about them</p>
         <div class="field">
           <label for="twCc">Country</label>
           <select id="twCc"></select>
         </div>
         <div class="field">
           <label for="twCity">City</label>
-          <input id="twCity" type="text" maxlength="40" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="As shown on the card">
+          <input id="twCity" type="text" maxlength="40" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="As on the card">
         </div>
         <div class="grid2">
           <div class="field">
@@ -70,16 +63,15 @@
       </div>
 
       <div class="block" role="group" aria-labelledby="meH">
-        <p class="step">Step 2</p>
         <h2 id="meH">You</h2>
-        <p class="sub">The same facts about you. Your twin's card shows them.</p>
+        <p class="sub">The same facts about you</p>
         <div class="field">
           <label for="myCc">Country</label>
           <select id="myCc"></select>
         </div>
         <div class="field">
           <label for="myCity">City</label>
-          <input id="myCity" type="text" maxlength="40" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Where you live">
+          <input id="myCity" type="text" maxlength="40" autocomplete="off" autocapitalize="words" spellcheck="false" placeholder="Nearest big city">
         </div>
         <div class="grid2">
           <div class="field">
@@ -98,17 +90,15 @@
       </div>
 
       <div class="block" role="group" aria-labelledby="touchH">
-        <p class="step">Step 3</p>
-        <h2 id="touchH">Stay in touch</h2>
-        <p class="sub">Shown to your twin only if you both say yes.</p>
+        <h2 id="touchH">Contact</h2>
+        <p class="sub">Shown only if you both say yes</p>
         <div class="field">
           <label for="contact">Your contact</label>
-          <input id="contact" type="text" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="@yourname on Instagram, Discord, ...">
+          <input id="contact" type="text" maxlength="40" autocomplete="off" autocapitalize="off" spellcheck="false" placeholder="@yourname (Instagram, Discord, ...)">
         </div>
         <label class="check" for="adult"><input id="adult" type="checkbox"><span>I'm 18 or older</span></label>
       </div>
 
-      <p class="hint pad">More clues means fewer false matches. Age, star sign and the gift song help most.</p>
       <p id="msg" class="msg" role="status" aria-live="polite"></p>
       <button id="go" class="btn primary" type="submit">Find my twin</button>
     </form>
@@ -118,7 +108,7 @@
     <div id="empty" class="panel empty">
       <img class="empty-art" src="icon.svg" alt="" width="64" height="64">
       <p class="empty-title">Your matches show up here</p>
-      <p class="hint">Nothing is public. You only see possible twins, and which clues match.</p>
+      <p class="hint">Only you can see them.</p>
     </div>
 
     <div id="results" class="panel hero" tabindex="-1" hidden>
@@ -134,7 +124,6 @@
       </div>
       <p id="notice" class="note" hidden></p>
       <ol id="cands" class="cands"></ol>
-      <p id="legend" class="legend" hidden>Strong: three kinds of clue match and nothing contradicts. Good: two kinds match. Possible: one kind, so check it carefully. A cross is a clue that does not fit.</p>
       <p id="status" class="status"></p>
       <div class="mine">
         <span id="mineText"></span>
@@ -155,16 +144,15 @@
   <details class="privacy">
     <summary>What happens to my details?</summary>
     <ul>
-      <li>Your answers and contact are saved in a private Google Sheet. The person who runs this page can read it. Nobody else can.</li>
-      <li>Other people never see your details. They only see that some clues match.</li>
-      <li>Your contact goes to your twin only after you both say yes.</li>
-      <li>Entries expire after 45 days. "Remove my entry" deletes yours right away.</li>
-      <li>A secret key stays in this browser and only its hash is stored. Clear your browser data and you lose access to your entry.</li>
-      <li>When you search for a song, what you type is sent to Apple's iTunes Search API. Nothing else goes to Apple.</li>
-      <li>Your twin is a stranger. Share only what you are comfortable with.</li>
+      <li>They sit in a private Google Sheet. Only the person who runs this page can read it.</li>
+      <li>Others only see which clues match. Your contact goes out only if you both say yes.</li>
+      <li>Entries expire after 45 days. "Remove my entry" deletes yours now.</li>
+      <li>A secret key stays in this browser. Clear your browser data and you lose access to your entry.</li>
+      <li>Song search sends what you type to Apple's iTunes Search API. Nothing else goes to Apple.</li>
+      <li>Your twin is a stranger. Share only what you're comfortable with.</li>
     </ul>
   </details>
-  <p class="fine">Unofficial: not affiliated with or endorsed by Spotify. Audio Twin is a Spotify feature. Song search by Apple's iTunes Search API. Names and details are not verified.</p>
+  <p class="fine">Unofficial. Not affiliated with Spotify. Details are not verified.</p>
 </footer>
 
 <script src="config.js"></script>

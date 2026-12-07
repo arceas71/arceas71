@@ -15,7 +15,7 @@
   };
   const form = $('f'), msgEl = $('msg'), goBtn = $('go'), layout = $('main');
   const emptyEl = $('empty'), resultsEl = $('results'), bigEl = $('big'), bigText = $('bigText'), pulse = $('pulse'),
-    refreshBtn = $('refresh'), inviteBtn = $('invite'), noticeEl = $('notice'), candsEl = $('cands'), legendEl = $('legend'),
+    refreshBtn = $('refresh'), inviteBtn = $('invite'), noticeEl = $('notice'), candsEl = $('cands'),
     statusEl = $('status'), mineText = $('mineText'), removeBtn = $('removeMe');
 
   const state = { saved: null, me: null, cands: [], total: 0, v: '', loaded: false, busy: false, serverNow: 0, serverNowAt: 0 };
@@ -74,12 +74,12 @@
 
   const gift = S.makePicker({
     mount: $('giftMount'), inputId: 'giftSearch', max: 1, ranked: false, placeholder: 'Search the gift song',
-    hint: (n) => (n ? '' : 'Helps a lot: it came from your twin\'s top songs.'),
+    hint: (n) => (n ? '' : 'The song your card gave you. Helps a lot.'),
     getCountry: () => f.myCc.value, onNote: say
   });
   const tops = S.makePicker({
     mount: $('topMount'), inputId: 'topSearch', max: MAX_TOPS, ranked: false, placeholder: 'Search a song or artist',
-    hint: (n, max) => n + ' / ' + max + ' songs. Your twin\'s gift came from this list.',
+    hint: (n, max) => n + ' / ' + max + ' songs. Your twin\'s gift song comes from your top songs.',
     getCountry: () => f.myCc.value, onNote: say
   });
 
@@ -162,18 +162,17 @@
     let big = '-', label = 'Looking for your twin' + G.ell, notice = '';
     if (state.loaded && !state.me) {
       label = 'You are not listed';
-      notice = 'Your entry expired or was removed. Press "Update and look again" to add it again.';
+      notice = 'Your entry expired or was removed. Tap "Update and look again" to add it again.';
     } else if (state.loaded && !n) {
       big = '0'; label = 'No matches yet';
-      notice = "Your twin has to add their card too, and Spotify gives no way to tell them. Share this page where Wrapped fans hang out. We keep checking while this page is open.";
+      notice = "Your twin has to come here too, and Spotify can't tell them. Share this page. We keep checking while it's open.";
     } else if (state.loaded) {
       big = String(state.total);
       label = (state.total === 1 ? 'possible twin' : 'possible twins') + (state.cands.some((c) => c.tier === 'strong') ? ', including a strong match' : '');
-      if (state.total > n) notice = 'Showing the best ' + n + ' of ' + state.total + '. Add age, star sign and the gift song to narrow it down.';
+      if (state.total > n) notice = 'Showing the best ' + n + ' of ' + state.total + '. Add age, star sign and songs to narrow it down.';
     }
     bigEl.textContent = big; bigText.textContent = label;
     noticeEl.textContent = notice; noticeEl.hidden = !notice;
-    legendEl.hidden = !n;
     list.render(state.cands);
     if (statusEl.className.indexOf('err') < 0) setStatus(checkedText());
     mineText.textContent = '';
@@ -280,7 +279,7 @@
   /* ---------- share, remove ---------- */
   inviteBtn.addEventListener('click', async () => {
     const url = location.href.split('#')[0].split('?')[0];
-    const text = 'Did Spotify pair you with an Audio Twin? Add your card here and we can find each other:';
+    const text = 'Got a Spotify Audio Twin? Add your card here so they can find you:';
     try {
       if (navigator.share) { await navigator.share({ title: 'Audio Twin Finder', text, url }); return; }
     } catch (e) { if (e && e.name === 'AbortError') return; }
