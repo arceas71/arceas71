@@ -34,6 +34,7 @@ jobs:
         with:
           api-level: 34
           arch: x86_64
+          profile: pixel_6
           working-directory: sweep
           script: python3 tests/smoke.py
       - name: Save screenshots to the sweep-screenshots branch
@@ -47,8 +48,10 @@ jobs:
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "Sweep emulator screenshots"
           git push -qf "https://x-access-token:${{ github.token }}@github.com/${{ github.repository }}" HEAD:refs/heads/sweep-screenshots
       - name: Publish release
+        # only for commits marked [release], after every test above has passed
+        if: contains(github.event.head_commit.message, '[release]') || github.event_name == 'workflow_dispatch'
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
           cp app/build/outputs/apk/debug/app-debug.apk sweep.apk
-          gh release create "sweep-v1.0-$GITHUB_RUN_NUMBER" sweep.apk --target "$GITHUB_SHA" --title "Sweep 1.0 (build $GITHUB_RUN_NUMBER)" --notes "Phone cleaner: duplicates, junk, app security check, battery info. Debug-signed, Android 8+. Passed emulator test on Android 14."
+          gh release create "sweep-v1.1-$GITHUB_RUN_NUMBER" sweep.apk --target "$GITHUB_SHA" --title "Sweep 1.1 (build $GITHUB_RUN_NUMBER)" --notes "Duplicates now include WhatsApp media. New: similar photos, VirusTotal checks, APK files from chats, clear all apps cache, app sizes, phone security settings. Uninstall 1.0 before installing this (the signing key differs). Android 8+. Passed the emulator test on Android 14."
