@@ -1,6 +1,6 @@
 """One-shot moderation bot: delete one user's messages in a server, then ban them.
 
-Environment: DISCORD_TOKEN, SERVER_ID, USER_ID, DRY_RUN ("false" to really act).
+Environment: DISCORD_TOKEN, USER_ID, DRY_RUN ("false" to really act).
 Standard library only. Logs show IDs, never channel names or message text.
 """
 import json
@@ -116,13 +116,17 @@ def clean(channel, user_id, dry_run, problems):
 
 
 def main():
-    server_id = os.environ.get("SERVER_ID", "").strip()
     user_id = os.environ.get("USER_ID", "").strip()
     dry_run = os.environ.get("DRY_RUN", "true").strip().lower() != "false"
     if not os.environ.get("DISCORD_TOKEN", "").strip():
         sys.exit("DISCORD_TOKEN is empty: add it as a repository secret.")
-    if not (server_id.isdigit() and user_id.isdigit()):
-        sys.exit("SERVER_ID and USER_ID must be numeric IDs.")
+    if not user_id.isdigit():
+        sys.exit("USER_ID must be a numeric ID.")
+
+    servers = call("GET", "/users/@me/guilds")
+    if len(servers) != 1:
+        sys.exit(f"The bot must be in exactly one server, but it is in {len(servers)}.")
+    server_id = servers[0]["id"]
 
     problems = []
     total = 0
