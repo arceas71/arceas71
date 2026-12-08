@@ -225,7 +225,7 @@ public class MainActivity extends Activity {
         text("Apps not opened in 30 days", 18, Color.WHITE);
         AppOpsManager ops = (AppOpsManager) getSystemService(APP_OPS_SERVICE);
         @SuppressWarnings("deprecation")
-        int mode = ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, Process.myUid(), getPackageName());
+        int mode = ops.checkOpNoThrow(AppOpsManager.OPSTR_GET_USAGE_STATS, android.os.Process.myUid(), getPackageName());
         if (mode != AppOpsManager.MODE_ALLOWED) {
             button("Allow usage access", v -> open(new Intent(Settings.ACTION_USAGE_ACCESS_SETTINGS)));
             return;
