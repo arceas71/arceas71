@@ -2,7 +2,8 @@
 
 Run from the sweep/ folder after `gradle assembleDebug`. Screenshots go to shots/.
 """
-import hashlib, html, os, re, subprocess, sys, time
+import hashlib, os, re, subprocess, sys, time
+import xml.etree.ElementTree as ET
 
 PKG = "com.arceas.sweep"
 APK = "app/build/outputs/apk/debug/app-debug.apk"
@@ -24,21 +25,25 @@ def exists(path):
 
 
 def nodes():
+    """(text, x, y, resource id) for everything with text on screen."""
+    xml = ""
     for _ in range(10):
         try:
+            adb("shell", "rm -f /data/local/tmp/ui.xml")
             adb("shell", "uiautomator", "dump", "/data/local/tmp/ui.xml")
             xml = adb("shell", "cat", "/data/local/tmp/ui.xml").decode("utf-8", "replace")
+            root = ET.fromstring(xml)
             break
-        except subprocess.CalledProcessError:
+        except (subprocess.CalledProcessError, ET.ParseError):
             time.sleep(1)
     else:
-        raise AssertionError("could not read the screen")
+        raise AssertionError("could not read the screen: " + xml[:3000])
     found = []
-    for node in re.findall(r"<node [^>]*>", xml):
-        text = html.unescape(re.search(r' text="([^"]*)"', node).group(1))
+    for node in root.iter("node"):
+        text = node.get("text", "")
         if text:
-            x1, y1, x2, y2 = map(int, re.findall(r"\d+", re.search(r'bounds="([^"]*)"', node).group(1)))
-            found.append((text, (x1 + x2) // 2, (y1 + y2) // 2, node))
+            x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
+            found.append((text, (x1 + x2) // 2, (y1 + y2) // 2, node.get("resource-id", "")))
     return found
 
 
@@ -84,8 +89,8 @@ def tap(label, scroll=False):
 def press(button):
     """Taps a dialog button, whatever capitals the theme draws it in."""
     for _ in range(10):
-        for text, x, y, node in nodes():
-            if text.lower() == button.lower() and "android:id/button" in node:
+        for text, x, y, ident in nodes():
+            if text.lower() == button.lower() and ident.startswith("android:id/button"):
                 return touch(x, y)
         time.sleep(1)
     raise AssertionError("no dialog button: " + button)
@@ -244,8 +249,8 @@ def run():
     print(screen_text())
     resumed = sh("dumpsys activity activities | grep ResumedActivity")
     assert PKG not in resumed, "Android's clear-cache question did not open\n" + resumed
-    for _, x, y, node in nodes():
-        if 'resource-id="android:id/button1"' in node:
+    for _, x, y, ident in nodes():
+        if ident == "android:id/button1":
             touch(x, y)
             break
     else:
