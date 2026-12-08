@@ -24,11 +24,13 @@ public class CoreTest {
         put(d, "b/other.jpg", "diff-bytes", 1_000_000);   // same size, different content
         put(d, "e1", "", 1_000_000);
         put(d, "e2", "", 1_000_000);
+        put(d, ".thumbnails/photo.jpg", "same-bytes", 1);
+        put(d, "a/.nomedia", "same-bytes", 1);
         put(d, "Android/data/x/photo.jpg", "same-bytes", 1);
         Files.createSymbolicLink(d.resolve("link.jpg"), old.toPath());
 
         List<File> files = Core.walk(d.toFile());
-        check(files.size() == 5, "walk skips Android/ and symlinks");
+        check(files.size() == 5, "walk skips hidden entries, Android/ and symlinks");
         List<List<File>> g = Core.duplicates(files);
         check(g.size() == 1 && g.get(0).size() == 2, "only identical non-empty files are grouped");
         check(g.get(0).get(0).equals(old), "oldest copy is kept");

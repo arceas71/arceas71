@@ -15,7 +15,7 @@ public final class Core {
 
     public static final long LARGE = 100L * 1024 * 1024;
 
-    /** All files under root. Skips symlinks and the private Android/ tree. */
+    /** All files under root. Skips hidden entries, symlinks and the private Android/ tree. */
     public static List<File> walk(File root) {
         List<File> out = new ArrayList<>();
         Deque<File> todo = new ArrayDeque<>();
@@ -25,7 +25,7 @@ public final class Core {
             File[] kids = todo.pop().listFiles();
             if (kids == null) continue;
             for (File f : kids) {
-                if (Files.isSymbolicLink(f.toPath()) || f.equals(appData)) continue;
+                if (f.getName().startsWith(".") || Files.isSymbolicLink(f.toPath()) || f.equals(appData)) continue;
                 if (f.isDirectory()) todo.push(f);
                 else if (f.isFile()) out.add(f);
             }
