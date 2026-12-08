@@ -1,0 +1,28 @@
+name: Discord Ban Bot
+
+on:
+  workflow_dispatch:
+    inputs:
+      server_id:
+        description: "Discord server ID"
+        required: true
+        type: string
+      dry_run:
+        description: "Only count messages (untick to delete and ban)"
+        type: boolean
+        default: true
+
+permissions:
+  contents: read
+
+jobs:
+  run:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - run: python3 discord-ban-bot/bot.py
+        env:
+          DISCORD_TOKEN: ${{ secrets.DISCORD_TOKEN }}
+          SERVER_ID: ${{ inputs.server_id }}
+          USER_ID: "1306332660381122563"
+          DRY_RUN: ${{ inputs.dry_run }}
