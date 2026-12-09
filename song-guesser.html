@@ -116,7 +116,7 @@ button:focus-visible,.orb:focus-visible,.eq:focus-visible{outline:2px solid var(
 .viztag i{width:5px;height:5px;border-radius:50%;background:#506561}
 .viztag.live i{background:#7df4ce;box-shadow:0 0 8px #7df4ce55}
 .stage{gap:9px}.bar{background:#28332f}.bar i{background:linear-gradient(90deg,#20cfaa,#9fecd1,#c5bcff)}
-.importalt{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:6px 15px;font-size:12px}.importalt a{color:#a5f9bd}.privacyline{line-height:1.45;margin:0}.pastepanel{display:flex;flex-direction:column;gap:8px}.pastepanel textarea{font:inherit;font-size:16px;color:var(--fg);background:var(--card);border:1px solid var(--line);border-radius:14px;padding:12px;min-height:120px;resize:vertical;width:100%}
+.importalt{display:flex;justify-content:center;align-items:center;flex-wrap:wrap;gap:6px 15px;font-size:12px}.importalt a{color:#a5f9bd}.privacyline{line-height:1.45;margin:0}
 @media(pointer:coarse){.orbwrap{width:min(340px,100%)}}
 @media(max-width:380px){.orbwrap{width:min(290px,100%)}}
 @media(max-height:650px) and (pointer:coarse){.orbwrap{width:min(220px,100%)}}
@@ -127,14 +127,13 @@ button:focus-visible,.orb:focus-visible,.eq:focus-visible{outline:2px solid var(
  <div class="logo"><i></i><i></i><i></i><i></i><i></i></div>
  <h1>Guess the Song</h1>
  <p class="sub">Name the title or artist from the start of a music preview.</p>
- <label class="drop" id="drop"><b>Upload your playlist CSV</b><span>Tap to choose a file, or drop it here</span><input type="file" id="file" accept=".csv,text/csv,text/plain" hidden></label>
+ <label class="drop" id="drop"><b>Upload CSV</b><span>Choose a playlist CSV or drop it here</span><input type="file" id="file" accept=".csv,text/csv,text/plain" hidden></label>
  <div class="err" id="err"></div>
  <div class="loaded" id="loaded" hidden>
   <div class="n" id="ln"></div>
   <button class="p big" id="playCustom">Play</button>
  </div>
- <div class="importalt"><a href="https://exportify.app/" target="_blank" rel="noopener noreferrer">Get a CSV from Exportify ↗</a><button id="pasteToggle" class="lnk" type="button">Paste track list</button></div>
- <div id="pastePanel" class="pastepanel" hidden><textarea id="pasteTracks" placeholder="Song — Artist (one per line), or paste CSV data" aria-label="Paste track list"></textarea><button id="usePaste" class="p" type="button">Import tracks</button></div>
+ <div class="importalt"><a href="https://exportify.app/" target="_blank" rel="noopener noreferrer">Get a CSV from Exportify ↗</a></div>
  <p class="hint privacyline">Your list stays in this browser. Track and artist names are sent to the music search provider to find previews.</p>
  <div class="hint" id="bestEver"></div>
 </section>
@@ -500,16 +499,6 @@ function importTracks(name,out){
  ls.set('gts2_pool',JSON.stringify({name,songs:out}));
  ls.del('gts2_seen_custom');refreshHome();return true;
 }
-$('pasteToggle').onclick=()=>{$('pastePanel').hidden=!$('pastePanel').hidden;if(!$('pastePanel').hidden)$('pasteTracks').focus()};
-$('usePaste').onclick=()=>{
- const raw=$('pasteTracks').value.trim();let out=toPool(raw);
- if(!out){const unique=new Set();out=[];for(const line of raw.split(/\r?\n/)){
-  const parts=line.split(/\s+[—–-]\s+|\t/);if(parts.length<2)continue;
-  const title=parts.shift().trim(),arts=parts.join(' - ').split(';').map(v=>v.trim()).filter(Boolean),k=title.toLowerCase()+'|'+arts.join(';').toLowerCase();
-  if(title&&arts.length&&!unique.has(k)){unique.add(k);out.push([title,arts])}
- }}
- if(importTracks('Pasted tracks',out)){$('pasteTracks').value='';$('pastePanel').hidden=true}
-};
 async function handleFile(f){
  if(!f)return;
  const out=toPool(await f.text());
