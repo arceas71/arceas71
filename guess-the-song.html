@@ -24,7 +24,12 @@ header{display:flex;justify-content:space-between;align-items:flex-end}
 .vol{display:flex;align-items:center;gap:10px;width:168px}
 .vol button{height:32px;width:32px;padding:0;border-radius:50%;display:grid;place-items:center;flex:none}
 .vol svg{width:16px;height:16px;fill:var(--fg)}
-.vol input{padding:0;height:24px;border:0;background:transparent;accent-color:var(--fg);flex:1}
+.vol{width:210px}
+.eq{flex:1;height:30px;display:flex;align-items:flex-end;gap:3px;touch-action:none;cursor:pointer;user-select:none}
+.eq i{flex:1;background:var(--line);border-radius:2px;transform-origin:bottom;transition:background .15s}
+.eq i.on{background:var(--fg)}
+.vol.live .eq i.on{animation:bob .8s ease-in-out infinite alternate;animation-delay:var(--d)}
+@keyframes bob{to{transform:scaleY(.6)}}
 .bar{width:168px;height:3px;background:var(--line);border-radius:2px;overflow:hidden}
 .bar i{display:block;height:100%;width:0;background:var(--fg)}
 .msg{min-height:58px;text-align:center;display:flex;flex-direction:column;gap:4px;justify-content:center}
@@ -54,7 +59,7 @@ button:disabled{opacity:.4}
 <div class="stage">
  <div class="orb" id="orb" role="button" aria-label="Replay"><svg viewBox="0 0 24 24" id="ico"><path d="M8 5v14l11-7z"/></svg></div>
  <div class="bar"><i id="prog"></i></div>
- <div class="vol"><button id="mute" aria-label="Mute"><svg viewBox="0 0 24 24" id="vi"></svg></button><input type="range" id="vol" min="0" max="1" step="0.01" value="1" aria-label="Volume"></div>
+ <div class="vol"><button id="mute" aria-label="Mute"><svg viewBox="0 0 24 24" id="vi"></svg></button><div class="eq" id="vol" role="slider" aria-label="Volume" aria-valuemin="0" aria-valuemax="100" tabindex="0"></div></div>
  <div class="msg" id="msg"><div class="t">Name that song</div><div class="s">Guess the title or the artist</div></div>
 </div>
 <div id="ctl">
@@ -245,8 +250,19 @@ showPool();
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.shiftKey&&st.state==='guess'){e.preventDefault();reveal(false,true)}});
 const VI={on:'<path d="M3 9v6h4l5 5V4L7 9zm13.5 3A4.5 4.5 0 0 0 14 8v8a4.5 4.5 0 0 0 2.5-4z"/>',off:'<path d="M3 9v6h4l5 5V4L7 9zm13 .6L14.6 11l1.4 1.4-1.4 1.4 1.4 1.4L17 14.8l1.4 1.4 1.4-1.4-1.4-1.4 1.4-1.4-1.4-1.4z"/>'};
 let vol=1,pre=1;try{const v=localStorage.getItem('gts_vol');if(v!==null)vol=+v}catch(e){}
-function setVol(v){vol=v;audio.volume=v;audio.muted=false;$('vol').value=v;$('vi').innerHTML=v>0?VI.on:VI.off;try{localStorage.setItem('gts_vol',v)}catch(e){}}
-$('vol').oninput=e=>{pre=+e.target.value||pre;setVol(+e.target.value)};
+function setVol(v){vol=v;audio.volume=v;audio.muted=false;paint(v);$('vi').innerHTML=v>0?VI.on:VI.off;try{localStorage.setItem('gts_vol',v)}catch(e){}}
+const N=14,eq=$('vol');
+for(let i=0;i<N;i++){const b=document.createElement('i');b.style.height=(25+75*i/(N-1))+'%';b.style.setProperty('--d',(i%5)*0.11+'s');eq.appendChild(b)}
+function paint(v){[...eq.children].forEach((b,i)=>b.classList.toggle('on',(i+1)/N<=v+0.001&&v>0));eq.setAttribute('aria-valuenow',Math.round(v*100))}
+function fromX(x){const r=eq.getBoundingClientRect();return Math.max(0,Math.min(1,Math.ceil((x-r.left)/r.width*N)/N))}
+let drag=false;
+eq.addEventListener('pointerdown',e=>{drag=true;eq.setPointerCapture(e.pointerId);const v=fromX(e.clientX);if(v>0)pre=v;setVol(v)});
+eq.addEventListener('pointermove',e=>{if(!drag)return;const v=fromX(e.clientX);if(v>0)pre=v;setVol(v)});
+eq.addEventListener('pointerup',()=>drag=false);eq.addEventListener('pointercancel',()=>drag=false);
+eq.addEventListener('keydown',e=>{const d=e.key==='ArrowRight'||e.key==='ArrowUp'?1/N:e.key==='ArrowLeft'||e.key==='ArrowDown'?-1/N:0;if(d){e.preventDefault();const v=Math.max(0,Math.min(1,vol+d));if(v>0)pre=v;setVol(v)}});
+const vb=document.querySelector('.vol');
+audio.addEventListener('play',()=>vb.classList.add('live'));
+['pause','ended'].forEach(ev=>audio.addEventListener(ev,()=>vb.classList.remove('live')));
 $('mute').onclick=()=>{if(vol>0){pre=vol;setVol(0)}else setVol(pre||1)};
 setVol(vol);
 </script></body></html>
