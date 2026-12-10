@@ -129,7 +129,6 @@ def prepare():
     step("install and make test files")
     adb("install", "-r", APK)
     adb("install", "-r", "-g", BAIT)
-    adb("shell", "appops", "set", PKG, "MANAGE_EXTERNAL_STORAGE", "allow")
     adb("shell", "appops", "set", PKG, "GET_USAGE_STATS", "allow")
     sh("settings put system screen_off_timeout 2147483647")
     for d in ("/sdcard/DCIM/Camera", "/sdcard/Download", WA + "/Media/WhatsApp Images",
@@ -145,6 +144,7 @@ def prepare():
     adb("push", BAIT, WA + "/Media/WhatsApp Documents/Wedding Invitation.apk")
     sh("echo not-really-an-apk > /sdcard/Download/installer.apk")
     sh("echo x > /sdcard/Download/old.log")
+    sh("echo game-data > /sdcard/Download/level1.dat && sleep 1 && cp /sdcard/Download/level1.dat /sdcard/Download/level2.dat")
     sh("dd if=/dev/zero of=/sdcard/Download/movie.mp4 bs=1048576 count=101")
     sh("dd if=/dev/zero of=%s/Databases/msgstore.db.crypt14 bs=1048576 count=101" % WA)
     sh("mkdir -p %s && echo cached > %s/blob" % (CACHE, CACHE))
@@ -156,13 +156,26 @@ def run():
     find("Duplicate files")
     shot("1-home")
 
-    step("duplicates: only the plain copy is ticked")
+    step("first run: the permission button opens Android's settings page")
     tap("Duplicate files")
+    tap("Allow file access")
+    resumed = sh("dumpsys activity activities | grep ResumedActivity")
+    assert PKG not in resumed and "settings" in resumed.lower(), resumed
+    shot("1b-permission")
+    adb("shell", "appops", "set", PKG, "MANAGE_EXTERNAL_STORAGE", "allow")
+    back()
+    time.sleep(3)
+    if "Identical copies, including" in screen_text():  # Android restarted the app
+        print("app restarted after the permission change")
+        tap("Duplicate files")
+
+    step("duplicates: only the plain copy is ticked")
     find("Delete 1 file (")
     shot("2-duplicates")
     page = whole_page()
     assert "Download/receipt_copy.jpg" in page and "IMG-WA0001.jpg" in page, page
     assert "msgstore" not in page and "movie.mp4" not in page, page
+    assert "level2.dat" in page, "the unfamiliar duplicate should be listed but not ticked\n" + page
     tap("Delete 1 file (")
     find("Delete 1 file?")
     press("Delete")
@@ -170,6 +183,11 @@ def run():
     assert not exists("/sdcard/Download/receipt_copy.jpg"), "copy was not deleted"
     assert exists("/sdcard/Download/receipt.jpg"), "original was deleted"
     assert exists(WA + "/Media/WhatsApp Images/IMG-WA0001.jpg"), "WhatsApp copy was deleted"
+    assert exists("/sdcard/Download/level2.dat"), "unfamiliar file type was deleted"
+    sh("rm /sdcard/Download/level1.dat /sdcard/Download/level2.dat")
+    back()
+    tap("Duplicate files")
+    find("Delete ticked files")
 
     step("duplicates: warns before the last copy goes")
     tap("Download/receipt.jpg")
@@ -266,6 +284,22 @@ def run():
     for wanted in ("Battery ", "Memory", "Storage", "Screen timeout: Never", "Auto-sync", "Location"):
         assert wanted in page, wanted + "\n" + page
     shot("7-battery")
+    back()
+
+    step("apps not opened in 30 days (clock moved 40 days ahead)")
+    adb("root")
+    adb("wait-for-device")
+    time.sleep(3)
+    sh("settings put global auto_time 0")
+    later = int(sh("date +%s")) + 40 * 86400
+    sh("date -u " + time.strftime("%m%d%H%M%Y.%S", time.gmtime(later)))
+    assert int(sh("date +%s")) >= later - 120, "clock did not move"
+    tap("Apps and cache")
+    find("Not opened in 30 days")
+    time.sleep(3)
+    page = whole_page()
+    shot("8-unused")
+    assert page.index("Not opened in 30 days") < page.index("Risky Test App") < page.index("Most cache"), page
 
     log = adb("logcat", "-d").decode("utf-8", "replace")
     assert "ANR in " + PKG not in log, "app stopped responding"

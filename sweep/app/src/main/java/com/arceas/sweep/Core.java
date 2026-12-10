@@ -40,6 +40,11 @@ public final class Core {
     public static boolean isVideo(File f) { return VIDEOS.contains(ext(f)); }
     public static boolean isInstaller(File f) { return INSTALLERS.contains(ext(f)); }
 
+    /** Photos, videos, audio, documents, archives and installers: files a person recognises. */
+    public static boolean isUserFile(File f) {
+        return isImage(f) || isVideo(f) || isInstaller(f) || DOCS.contains(ext(f));
+    }
+
     /** True for files inside an app's shared folder, such as WhatsApp media. */
     public static boolean inAppFolder(File root, File f) {
         return f.getPath().startsWith(new File(root, "Android").getPath() + File.separator);
@@ -70,8 +75,7 @@ public final class Core {
                 if (f.getName().startsWith(".") || Files.isSymbolicLink(f.toPath())
                         || f.equals(data) || f.equals(obb)) continue;
                 if (f.isDirectory()) todo.push(f);
-                else if (f.isFile() && (!inAppFolder(root, f)
-                        || isImage(f) || isVideo(f) || isInstaller(f) || DOCS.contains(ext(f)))) out.add(f);
+                else if (f.isFile() && (!inAppFolder(root, f) || isUserFile(f))) out.add(f);
             }
             if (progress != null && !progress.on(out.size(), 0)) break;
         }

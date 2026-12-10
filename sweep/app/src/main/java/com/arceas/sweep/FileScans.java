@@ -129,7 +129,7 @@ final class FileScans {
         }
         if (kind == DUPLICATES)
             app.note(Core.count(sections.size(), "set") + ", " + Core.size(spare) + " can be freed. The oldest copy "
-                    + "of each is marked KEEP. WhatsApp copies are never ticked for you.");
+                    + "of each is marked KEEP. WhatsApp copies and unfamiliar file types are not ticked for you.");
         else if (kind == SIMILAR)
             app.note(Core.count(sections.size(), "set") + ". Similar is not identical, so nothing is ticked. "
                     + "Check the pictures before deleting.");
@@ -179,7 +179,7 @@ final class FileScans {
                 c.setTextSize(13);
                 c.setTag(f);
                 c.setPadding(app.dp(8), app.dp(6), 0, app.dp(6));
-                c.setChecked(preTick && !keep && !inApp);
+                c.setChecked(preTick && !keep && !inApp && Core.isUserFile(f));
                 c.setOnCheckedChangeListener((view, on) -> {
                     if (!bulk[0]) count.run();
                 });

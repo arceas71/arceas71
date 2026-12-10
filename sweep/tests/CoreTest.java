@@ -63,6 +63,7 @@ public class CoreTest {
         check(files.stream().noneMatch(f -> f.getName().startsWith("msgstore")), "walk never returns chat databases");
         check(Core.inAppFolder(d.toFile(), wa) && !Core.inAppFolder(d.toFile(), old), "app folder detection");
         check("WhatsApp".equals(Core.chatApp(wa)) && Core.chatApp(old) == null, "chat app detection");
+        check(Core.isUserFile(old) && !Core.isUserFile(new File("level1.dat")), "only familiar types get pre-ticked");
 
         List<List<File>> g = Core.duplicates(files, null);
         check(g.size() == 1 && g.get(0).size() == 3, "only identical non-empty files are grouped");
