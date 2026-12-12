@@ -22,8 +22,15 @@ jobs:
         with:
           gradle-version: '8.7'
       - name: Unit tests
-        run: javac -d /tmp/t app/src/main/java/com/arceas/sweep/Core.java tests/CoreTest.java && java -cp /tmp/t CoreTest
-      - run: gradle --no-daemon assembleDebug
+        run: |
+          J=app/src/main/java/com/arceas/sweep
+          javac -d /tmp/t $J/Core.java $J/VirusTotal.java $J/VtScan.java tests/CoreTest.java tests/VtTest.java
+          java -cp /tmp/t CoreTest
+          java -cp /tmp/t VtTest
+      - name: Build release and debug
+        run: gradle --no-daemon :app:assembleRelease :app:assembleDebug :testapp:assembleDebug
+      - name: Lint
+        run: gradle --no-daemon :app:lintDebug
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -53,5 +60,5 @@ jobs:
         env:
           GH_TOKEN: ${{ github.token }}
         run: |
-          cp app/build/outputs/apk/debug/app-debug.apk sweep.apk
-          gh release create "sweep-v1.1-$GITHUB_RUN_NUMBER" sweep.apk --target "$GITHUB_SHA" --title "Sweep 1.1 (build $GITHUB_RUN_NUMBER)" --notes "Duplicates now include WhatsApp media. New: similar photos, VirusTotal checks, APK files from chats, clear all apps cache, app sizes, phone security settings. Uninstall 1.0 before installing this (the signing key differs). Android 8+. Passed the emulator test on Android 14."
+          cp app/build/outputs/apk/release/app-release.apk sweep.apk
+          gh release create "sweep-v1.2-$GITHUB_RUN_NUMBER" sweep.apk --target "$GITHUB_SHA" --title "Sweep 1.2 (build $GITHUB_RUN_NUMBER)" --notes "New: Virus scan checks your apps and APK files against about 70 antivirus engines on VirusTotal. It needs a free VirusTotal key that you paste in; only file fingerprints are sent, never the files. Uninstall any older Sweep first (the signing key changes with every build). Android 8+. Passed the emulator test on Android 14."

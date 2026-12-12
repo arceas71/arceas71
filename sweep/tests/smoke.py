@@ -1,15 +1,21 @@
 """Drives the installed app on an Android emulator and checks what really happens to files.
 
-Run from the sweep/ folder after `gradle assembleDebug`. Screenshots go to shots/.
+Run from the sweep/ folder after `gradle assembleRelease assembleDebug`. Screenshots go to shots/.
+
+Phase 1 tests the release APK, the one that gets published, and lets it talk to the real VirusTotal.
+Phase 2 swaps in the debug build, because only a debug build accepts test settings, and points its
+virus scan at a fake VirusTotal running on this machine.
 """
-import hashlib, os, re, subprocess, sys, time
+import hashlib, http.server, json, os, re, subprocess, sys, tempfile, threading, time
 import xml.etree.ElementTree as ET
 
 PKG = "com.arceas.sweep"
-APK = "app/build/outputs/apk/debug/app-debug.apk"
+RELEASE = "app/build/outputs/apk/release/app-release.apk"
+DEBUG = "app/build/outputs/apk/debug/app-debug.apk"
 BAIT = "testapp/build/outputs/apk/debug/testapp-debug.apk"
 WA = "/sdcard/Android/media/com.whatsapp/WhatsApp"
 CACHE = "/sdcard/Android/data/com.arceas.sweeptestapp/cache"
+KEY = "0123456789abcdef" * 4
 
 
 def adb(*args):
@@ -24,26 +30,31 @@ def exists(path):
     return subprocess.run(["adb", "shell", "ls '%s'" % path], capture_output=True).returncode == 0
 
 
-def nodes():
-    """(text, x, y, resource id) for everything with text on screen."""
+def dump():
     xml = ""
     for _ in range(10):
         try:
             adb("shell", "rm -f /data/local/tmp/ui.xml")
             adb("shell", "uiautomator", "dump", "/data/local/tmp/ui.xml")
             xml = adb("shell", "cat", "/data/local/tmp/ui.xml").decode("utf-8", "replace")
-            root = ET.fromstring(xml)
-            break
+            return ET.fromstring(xml)
         except (subprocess.CalledProcessError, ET.ParseError):
             time.sleep(1)
-    else:
-        raise AssertionError("could not read the screen: " + xml[:3000])
+    raise AssertionError("could not read the screen: " + xml[:3000])
+
+
+def centre(node):
+    x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
+    return (x1 + x2) // 2, (y1 + y2) // 2
+
+
+def nodes():
+    """(text, x, y, resource id) for everything with text on screen."""
     found = []
-    for node in root.iter("node"):
-        text = node.get("text", "")
-        if text:
-            x1, y1, x2, y2 = map(int, re.findall(r"\d+", node.get("bounds")))
-            found.append((text, (x1 + x2) // 2, (y1 + y2) // 2, node.get("resource-id", "")))
+    for node in dump().iter("node"):
+        if node.get("text"):
+            x, y = centre(node)
+            found.append((node.get("text"), x, y, node.get("resource-id", "")))
     return found
 
 
@@ -79,11 +90,22 @@ def find(label, scroll=False, tries=20):
             top()
         else:
             swipe()
-    raise AssertionError("not on screen: " + label)
+    raise AssertionError("not on screen: " + label + "\n" + screen_text())
 
 
 def tap(label, scroll=False):
     touch(*find(label, scroll))
+
+
+def wait_for(*labels, tries=30):
+    """Waits until any of the labels appears anywhere in the text on screen; returns which one."""
+    for _ in range(tries):
+        text = screen_text()
+        for label in labels:
+            if label in text:
+                return label
+        time.sleep(2)
+    raise AssertionError("none of %s on screen\n%s" % (labels, screen_text()))
 
 
 def press(button):
@@ -93,7 +115,18 @@ def press(button):
             if text.lower() == button.lower() and ident.startswith("android:id/button"):
                 return touch(x, y)
         time.sleep(1)
-    raise AssertionError("no dialog button: " + button)
+    raise AssertionError("no dialog button: " + button + "\n" + screen_text())
+
+
+def tap_text_box():
+    for node in dump().iter("node"):
+        if node.get("class") == "android.widget.EditText":
+            return touch(*centre(node))
+    raise AssertionError("no text box on screen\n" + screen_text())
+
+
+def keyboard_showing():
+    return any("inputmethod" in n.get("package", "") for n in dump().iter("node"))
 
 
 def whole_page():
@@ -125,9 +158,52 @@ def step(name):
     print("== " + name, flush=True)
 
 
+def check_health(which):
+    log = adb("logcat", "-d").decode("utf-8", "replace")
+    assert "ANR in " + PKG not in log, which + " stopped responding"
+    crash = adb("logcat", "-d", "-b", "crash").decode("utf-8", "replace")
+    assert PKG not in crash, crash
+
+
+# ---------- a fake VirusTotal, for phase 2 ----------
+
+class Mock(http.server.BaseHTTPRequestHandler):
+    answers = {}   # sha256 -> (malicious, suspicious, undetected, threat name); missing = never seen
+    asked = []
+
+    def do_GET(self):
+        sha = self.path.rsplit("/", 1)[-1]
+        if self.headers.get("x-apikey") != KEY:
+            return self.reply(401, {"error": {"code": "WrongCredentialsError"}})
+        Mock.asked.append(sha)
+        found = Mock.answers.get(sha)
+        if found is None:
+            return self.reply(404, {"error": {"code": "NotFoundError"}})
+        malicious, suspicious, undetected, label = found
+        attributes = {"last_analysis_stats": {"harmless": 0, "type-unsupported": 2, "suspicious": suspicious,
+                                              "confirmed-timeout": 0, "timeout": 0, "failure": 0,
+                                              "malicious": malicious, "undetected": undetected}}
+        if label:
+            attributes["popular_threat_classification"] = {"suggested_threat_label": label}
+        self.reply(200, {"data": {"id": sha, "type": "file", "attributes": attributes}})
+
+    def reply(self, code, body):
+        data = json.dumps(body).encode()
+        self.send_response(code)
+        self.send_header("content-type", "application/json")
+        self.send_header("content-length", str(len(data)))
+        self.end_headers()
+        self.wfile.write(data)
+
+    def log_message(self, *args):
+        pass
+
+
+# ---------- phase 1: the release build ----------
+
 def prepare():
-    step("install and make test files")
-    adb("install", "-r", APK)
+    step("install the release build and make test files")
+    adb("install", "-r", RELEASE)
     adb("install", "-r", "-g", BAIT)
     adb("shell", "appops", "set", PKG, "GET_USAGE_STATS", "allow")
     sh("settings put system screen_off_timeout 2147483647")
@@ -150,7 +226,7 @@ def prepare():
     sh("mkdir -p %s && echo cached > %s/blob" % (CACHE, CACHE))
 
 
-def run():
+def run_release():
     adb("logcat", "-c")
     adb("shell", "am", "start", "-W", "-n", PKG + "/.MainActivity")
     find("Duplicate files")
@@ -215,12 +291,12 @@ def run():
     back()
 
     step("security: risky app, chat APK, VirusTotal fingerprint")
-    tap("Security check")
+    tap("Security check", scroll=True)
     find("APK files", scroll=True)
     page = whole_page()
     shot("4-security")
     for wanted in ("CHECK NOW · Wedding Invitation.apk", "In WhatsApp", "installer.apk",
-                   "CHECK NOW · Risky Test App", "Can read or send SMS"):
+                   "CHECK NOW · Risky Test App", "Can read or send SMS", "Use Virus scan on the home screen"):
         assert wanted in page, wanted + "\n" + page
     tap("CHECK NOW · Risky Test App", scroll=True)
     shot("4b-app-menu")
@@ -255,7 +331,7 @@ def run():
     back()
 
     step("apps and cache")
-    tap("Apps and cache")
+    tap("Apps and cache", scroll=True)
     find("Clear all apps")
     find("Risky Test App", scroll=True)
     top()
@@ -264,7 +340,6 @@ def run():
     tap("Clear all apps")
     time.sleep(3)
     shot("6b-clear-cache")
-    print(screen_text())
     resumed = sh("dumpsys activity activities | grep ResumedActivity")
     assert PKG not in resumed, "Android's clear-cache question did not open\n" + resumed
     for _, x, y, ident in nodes():
@@ -279,44 +354,158 @@ def run():
     back()
 
     step("battery and speed")
-    tap("Battery and speed")
+    tap("Battery and speed", scroll=True)
     page = whole_page()
     for wanted in ("Battery ", "Memory", "Storage", "Screen timeout: Never", "Auto-sync", "Location"):
         assert wanted in page, wanted + "\n" + page
     shot("7-battery")
     back()
 
-    step("apps not opened in 30 days (clock moved 40 days ahead)")
-    adb("root")
-    adb("wait-for-device")
-    time.sleep(3)
-    sh("settings put global auto_time 0")
-    later = int(sh("date +%s")) + 40 * 86400
-    sh("date -u " + time.strftime("%m%d%H%M%Y.%S", time.gmtime(later)))
-    assert int(sh("date +%s")) >= later - 120, "clock did not move"
-    tap("Apps and cache")
-    find("Not opened in 30 days")
-    time.sleep(3)
-    page = whole_page()
-    shot("8-unused")
-    assert page.index("Not opened in 30 days") < page.index("Risky Test App") < page.index("Most cache"), page
+    step("virus scan: the real VirusTotal turns down a made-up key")
+    tap("Virus scan", scroll=True)
+    find("Paste my key")
+    shot("9-virus-start")
+    tap("Paste my key")
+    find("VirusTotal key")
+    tap_text_box()
+    adb("shell", "input", "text", KEY)
+    time.sleep(1)
+    if keyboard_showing():
+        back()  # closes the keyboard, not the box
+    shot("9b-virus-key")
+    press("Save")
+    find("Key saved")
+    tap("Scan risky apps and APK files")
+    answer = wait_for("did not accept your key", "Could not reach VirusTotal", "limit is used up", tries=60)
+    shot("9c-virus-answer")
+    if answer != "did not accept your key":
+        print("WARNING: the real VirusTotal gave '%s' instead of turning the made-up key down, "
+              "so the wrong-key answer was not exercised" % answer)
+    tap("Change or remove key", scroll=True)
+    press("Remove key")
+    find("Paste my key")
+    back()
+    check_health("release build")
 
-    log = adb("logcat", "-d").decode("utf-8", "replace")
-    assert "ANR in " + PKG not in log, "app stopped responding"
-    crash = adb("logcat", "-d", "-b", "crash").decode("utf-8", "replace")
-    assert PKG not in crash, crash
-    print("SMOKE PASSED")
+
+# ---------- phase 2: the debug build and a fake VirusTotal ----------
+
+def use_test_settings(base):
+    xml = ("<?xml version='1.0' encoding='utf-8' standalone='yes' ?>\n<map>\n"
+           '    <string name="vtkey">%s</string>\n    <string name="vt_base">%s</string>\n'
+           '    <long name="vt_gap" value="0" />\n</map>\n') % (KEY, base)
+    adb("shell", "am", "force-stop", PKG)
+    adb("shell", "run-as %s mkdir -p shared_prefs" % PKG)
+    subprocess.run(["adb", "shell", "run-as %s sh -c 'cat > shared_prefs/sweep.xml'" % PKG],
+                   input=xml.encode(), check=True, capture_output=True)
+    written = adb("shell", "run-as %s cat shared_prefs/sweep.xml" % PKG).decode()
+    assert KEY in written and base in written, written
+
+
+def run_mock():
+    step("debug build, files with known answers, and a fake VirusTotal")
+    adb("logcat", "-c")
+    adb("uninstall", PKG)
+    adb("install", "-r", DEBUG)
+    adb("shell", "appops", "set", PKG, "MANAGE_EXTERNAL_STORAGE", "allow")
+    adb("shell", "appops", "set", PKG, "GET_USAGE_STATS", "allow")
+    work = tempfile.mkdtemp()
+    files = {"installer.apk": b"unknown-file-1\n", "clean.apk": b"clean-file-2\n",
+             "suspicious.apk": b"suspicious-file-3\n", "low.apk": b"low-file-4\n"}
+    for name, data in files.items():
+        local = os.path.join(work, name)
+        with open(local, "wb") as f:
+            f.write(data)
+        adb("push", local, "/sdcard/Download/" + name)
+    sh("mkdir -p '%s/Media/WhatsApp Documents'" % WA)
+    adb("push", BAIT, WA + "/Media/WhatsApp Documents/Wedding Invitation.apk")
+    with open(BAIT, "rb") as f:
+        bait = hashlib.sha256(f.read()).hexdigest()   # the same bytes as the installed Risky Test App
+    Mock.answers = {
+        bait: (31, 0, 39, "trojan.smsspy/test"),
+        hashlib.sha256(files["clean.apk"]).hexdigest(): (0, 0, 70, ""),
+        hashlib.sha256(files["suspicious.apk"]).hexdigest(): (3, 1, 66, ""),
+        hashlib.sha256(files["low.apk"]).hexdigest(): (1, 0, 69, ""),
+    }
+    Mock.asked = []
+    server = http.server.ThreadingHTTPServer(("127.0.0.1", 8089), Mock)
+    threading.Thread(target=server.serve_forever, daemon=True).start()
+    try:
+        use_test_settings("http://10.0.2.2:8089/api/v3/")
+        adb("shell", "am", "start", "-W", "-n", PKG + "/.MainActivity")
+        find("Duplicate files")
+
+        step("virus scan: every kind of answer")
+        tap("Virus scan", scroll=True)
+        find("Key saved")
+        shot("10-virus-start")
+        tap("Scan risky apps and APK files")
+        find("6 of 6 checked")
+        page = whole_page()
+        shot("10b-virus-results")
+        summary = "6 of 6 checked: 2 dangerous, 1 suspicious, 1 low risk, 1 clean, 1 unknown to VirusTotal."
+        for wanted in (summary, "DANGEROUS · Wedding Invitation.apk", "DANGEROUS · Risky Test App",
+                       "31 of 70 engines flag this", "trojan.smsspy/test", "In WhatsApp",
+                       "Suspicious · suspicious.apk", "4 of 70 engines flag this", "Low risk · low.apk",
+                       "Unknown · installer.apk", "Show 1 clean file"):
+            assert wanted in page, wanted + "\n" + page
+        assert page.index("DANGEROUS ·") < page.index("Suspicious ·") < page.index("Low risk ·") \
+            < page.index("Unknown ·"), "results are not in order of danger\n" + page
+        assert "Clean · clean.apk" not in page, "clean files should wait behind a button\n" + page
+        assert len(Mock.asked) == 5, "one question per different file: %s" % Mock.asked
+
+        tap("Show 1 clean file", scroll=True)
+        find("Clean · clean.apk", scroll=True)
+        top()
+        tap("DANGEROUS · Risky Test App", scroll=True)
+        find("Open VirusTotal report")
+        menu = screen_text()
+        assert "Uninstall" in menu and "App settings" in menu, menu
+        shot("10c-virus-menu")
+        back()
+        tap("DANGEROUS · Wedding Invitation.apk", scroll=True)
+        find("Open VirusTotal report")
+        menu = screen_text()
+        assert "Delete this file" in menu and "Uninstall" not in menu, menu
+        back()
+
+        step("virus scan: a second scan reuses the saved answers")
+        tap("Scan again", scroll=True)
+        find("6 of 6 checked", scroll=True)
+        assert len(Mock.asked) == 5, "saved answers were not reused: %s" % Mock.asked
+        back()
+
+        step("apps not opened in 30 days (clock moved 40 days ahead)")
+        adb("root")
+        adb("wait-for-device")
+        time.sleep(3)
+        sh("settings put global auto_time 0")
+        later = int(sh("date +%s")) + 40 * 86400
+        sh("date -u " + time.strftime("%m%d%H%M%Y.%S", time.gmtime(later)))
+        assert int(sh("date +%s")) >= later - 120, "clock did not move"
+        tap("Apps and cache", scroll=True)
+        find("Not opened in 30 days")
+        time.sleep(3)
+        page = whole_page()
+        shot("11-unused")
+        assert page.index("Not opened in 30 days") < page.index("Risky Test App") < page.index("Most cache"), page
+        check_health("debug build")
+    finally:
+        server.shutdown()
 
 
 os.makedirs("shots", exist_ok=True)
-prepare()
 try:
-    run()
+    prepare()
+    run_release()
+    run_mock()
+    print("SMOKE PASSED")
 except BaseException:
     try:
         shot("zz-failure")
         print(screen_text())
         print(adb("logcat", "-d", "-b", "crash").decode("utf-8", "replace")[-4000:])
+        print("questions the fake VirusTotal received:", Mock.asked)
     except Exception as e:
         print("could not collect details:", e)
     sys.stdout.flush()

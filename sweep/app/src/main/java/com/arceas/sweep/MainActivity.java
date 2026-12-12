@@ -4,6 +4,8 @@ import android.Manifest;
 import android.app.Activity;
 import android.app.AlertDialog;
 import android.content.Intent;
+import android.content.SharedPreferences;
+import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.graphics.Color;
 import android.graphics.drawable.GradientDrawable;
@@ -14,6 +16,7 @@ import android.os.Environment;
 import android.os.SystemClock;
 import android.provider.Settings;
 import android.view.View;
+import android.view.WindowManager;
 import android.widget.*;
 import java.io.File;
 import java.io.IOException;
@@ -72,7 +75,8 @@ public class MainActivity extends Activity {
         card("Duplicate files", "Identical copies, including WhatsApp media", v -> go(() -> FileScans.duplicates(this)));
         card("Similar photos", "Resized, re-sent and burst shots", v -> go(() -> FileScans.similar(this)));
         card("Junk and large files", "Installers, temp files, files over 100 MB", v -> go(() -> FileScans.junk(this)));
-        card("Security check", "Phone settings, risky apps, APK files, VirusTotal", v -> go(() -> Checks.security(this)));
+        card("Security check", "Phone settings, risky apps and APK files", v -> go(() -> Checks.security(this)));
+        card("Virus scan", "Check apps and APK files against 70 antivirus engines", v -> go(() -> VirusScan.open(this)));
         card("Apps and cache", "Clear cache, find big and unused apps", v -> go(() -> Checks.apps(this)));
         card("Battery and speed", "Battery health, memory and settings that drain it", v -> go(() -> Checks.battery(this)));
     }
@@ -137,12 +141,36 @@ public class MainActivity extends Activity {
 
     /** Opens a settings page or system dialog and redraws this screen on return. */
     void leave(Intent i) {
+        if (launch(i)) refreshOnReturn = true;
+    }
+
+    /** Opens something outside the app, leaving this screen as it is. */
+    boolean launch(Intent i) {
         try {
             startActivity(i);
-            refreshOnReturn = true;
+            return true;
         } catch (Exception e) {
             toast("Not available on this phone. Open it from Settings.");
+            return false;
         }
+    }
+
+    void openUrl(String url) {
+        try {
+            startActivity(new Intent(Intent.ACTION_VIEW, Uri.parse(url)));
+        } catch (Exception e) {
+            toast("No browser found");
+        }
+    }
+
+    SharedPreferences prefs() { return getSharedPreferences("sweep", MODE_PRIVATE); }
+
+    /** True only in a debug build, which is the only one that accepts test settings. */
+    boolean debuggable() { return (getApplicationInfo().flags & ApplicationInfo.FLAG_DEBUGGABLE) != 0; }
+
+    void keepScreenOn(boolean on) {
+        if (on) getWindow().addFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
+        else getWindow().clearFlags(WindowManager.LayoutParams.FLAG_KEEP_SCREEN_ON);
     }
 
     static Uri packageUri(String pkg) { return Uri.parse("package:" + pkg); }
@@ -171,14 +199,8 @@ public class MainActivity extends Activity {
                             + "\"Not found\" means nobody has scanned this file there. It does not mean it is safe.\n\n"
                             + "SHA-256: " + hash)
                     .setNegativeButton("Cancel", null)
-                    .setPositiveButton("Open", (d, w) -> {
-                        try {
-                            startActivity(new Intent(Intent.ACTION_VIEW,
-                                    Uri.parse("https://www.virustotal.com/gui/file/" + hash)));
-                        } catch (Exception e) {
-                            toast("No browser found");
-                        }
-                    }).show();
+                    .setPositiveButton("Open", (d, w) -> openUrl("https://www.virustotal.com/gui/file/" + hash))
+                    .show();
         });
     }
 
@@ -193,6 +215,7 @@ public class MainActivity extends Activity {
 
     void begin(String title) {
         generation++;
+        keepScreenOn(false);
         page.removeAllViews();
         scroll.scrollTo(0, 0);
         text(title, 28, Color.WHITE);

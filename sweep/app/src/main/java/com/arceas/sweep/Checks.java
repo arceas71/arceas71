@@ -41,10 +41,11 @@ final class Checks {
             "com.sec.android.app.samsungapps", "com.xiaomi.mipicks", "com.xiaomi.market", "com.heytap.market",
             "com.oppo.market", "com.bbk.appstore", "com.vivo.appstore", "com.amazon.venezia", "com.huawei.appmarket");
 
-    private static final class App {
+    static final class App {
         ApplicationInfo info;
         String label;
         int level;
+        boolean fromStore;
         List<String> reasons;
         long total, cache;
         boolean unused;
@@ -60,7 +61,7 @@ final class Checks {
     static void security(MainActivity app) {
         app.begin("Security check");
         app.note("Android does not let one app look inside another, so this checks your settings, APK files "
-                + "and risky apps. A flag does not mean malware.");
+                + "and risky apps. A flag does not mean malware. Use Virus scan on the home screen for a real check.");
         app.button("Open Play Protect", v -> app.leave(
                 new Intent("com.google.android.gms.settings.VERIFY_APPS_SETTINGS").setPackage("com.google.android.gms")));
         phone(app);
@@ -130,7 +131,7 @@ final class Checks {
         });
     }
 
-    private static List<App> riskyFirst(MainActivity app) {
+    static List<App> riskyFirst(MainActivity app) {
         PackageManager pm = app.getPackageManager();
         ContentResolver cr = app.getContentResolver();
         String access = Settings.Secure.getString(cr, "enabled_accessibility_services");
@@ -166,6 +167,7 @@ final class Checks {
             a.info = info;
             a.label = String.valueOf(pm.getApplicationLabel(info));
             a.level = Core.level(t);
+            a.fromStore = t.fromStore;
             a.reasons = Core.reasons(t);
             out.add(a);
         }
