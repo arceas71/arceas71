@@ -25,16 +25,18 @@ public final class Symbol {
 
     /** The artwork recoloured in titanium by brightness, cut to the mask, so its detail stays visible. */
     public static int[] relief(int[] art, int[] mask) {
+        int size = (int) Math.sqrt(art.length);
+        double[] back = rim(art, size);
         int[] ramp = {0x131922, 0x4E627B, 0x8B9BAF, 0xD2DEED};
         int lo = 255, hi = 0;
         for (int i = 0; i < art.length; i++) {
             if ((mask[i] >>> 24) <= 96) continue;
-            int y = luma(art[i]);
+            int y = tone(art[i], back);
             lo = Math.min(lo, y); hi = Math.max(hi, y);
         }
         int[] out = new int[art.length];
         for (int i = 0; i < art.length; i++) {
-            float v = hi - lo < 12 ? 2f : Math.max(0, Math.min(1, (luma(art[i]) - lo) / (float) (hi - lo))) * 3;
+            float v = hi - lo < 12 ? 2f : Math.max(0, Math.min(1, (tone(art[i], back) - lo) / (float) (hi - lo))) * 3;
             int k = Math.min(2, (int) v);
             float f = v - k;
             int c = 0;
@@ -45,6 +47,25 @@ public final class Symbol {
             out[i] = (mask[i] & 0xFF000000) | c;
         }
         return out;
+    }
+
+    private static int tone(int p, double[] back) {
+        if (back == null) return luma(p);
+        double dr = ((p >> 16) & 255) - back[0], dg = ((p >> 8) & 255) - back[1], db = (p & 255) - back[2];
+        return (int) Math.sqrt(dr * dr + dg * dg + db * db);
+    }
+
+    /** Average colour around the rim, or null when the rim is transparent. */
+    private static double[] rim(int[] px, int size) {
+        double r = 0, g = 0, b = 0;
+        int n = 0, lo = size / 5, hi = size - 1 - lo;
+        for (int i = lo; i <= hi; i++) {
+            for (int p : new int[]{px[lo * size + i], px[hi * size + i], px[i * size + lo], px[i * size + hi]}) {
+                if ((p >>> 24) < 128) continue;
+                r += (p >> 16) & 255; g += (p >> 8) & 255; b += p & 255; n++;
+            }
+        }
+        return n < (hi - lo) ? null : new double[]{r / n, g / n, b / n};
     }
 
     private static int luma(int p) {
