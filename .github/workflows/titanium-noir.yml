@@ -37,9 +37,9 @@ jobs:
         with: { name: titanium-noir, path: "TitaniumNoir.apk\n*.png" }
       - name: Release
         env: { GH_TOKEN: '${{ github.token }}' }
-        run: gh release create "titanium-noir-$GITHUB_RUN_NUMBER" TitaniumNoir.apk *.png --target "$GITHUB_SHA" --title "Titanium Noir test $GITHUB_RUN_NUMBER" --notes "Debug-signed test build. Uninstall version 0.1 once; later versions install over this one." --prerelease
+        run: gh release create "titanium-noir-$GITHUB_RUN_NUMBER" TitaniumNoir.apk *.png --target "$GITHUB_SHA" --title "Titanium Noir test $GITHUB_RUN_NUMBER" --notes "Debug-signed test build. Installs over version 0.2." --prerelease
       - name: Save screenshot to a branch for review
         run: |
-          git checkout --orphan shots && git rm -rfq --cached . && git add -f drawer.png
+          git checkout --orphan shots && git rm -rfq --cached . && git add -f drawer.png home.png
           git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm screenshot
           git push -f origin HEAD:titanium-noir-shots
