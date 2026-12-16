@@ -42,7 +42,14 @@ final class Titanium {
         c.drawRoundRect(new RectF(in, in, s - in, s - in), rad - in, rad - in, p);
 
         Bitmap[] logo = logo(icon, s);
-        emboss(c, logo[0], logo[1], s);
+        if (logo[0] != null) emboss(c, logo[0], null, s);
+        else {
+            c.save();
+            c.clipPath(clip);
+            c.drawBitmap(logo[1], 0, 0, null);
+            c.restore();
+            c.drawRoundRect(new RectF(in, in, s - in, s - in), rad - in, rad - in, p); // rim goes back on top
+        }
         return out;
     }
 
@@ -87,28 +94,25 @@ final class Titanium {
             int[] cut = Symbol.fromArt(art, s);
             if (cut != null && !Symbol.solid(cut, s)) m = cut;
         }
-        if (m != null) return fit(m, null, s, .56f);
+        if (m != null) return fit(m, s, .56f);
         // No clean symbol: keep the whole picture and recolour it.
-        return fit(art, Symbol.relief(art, art), s, .74f);
+        return new Bitmap[]{null, Bitmap.createBitmap(Symbol.relief(art, art), s, s, Bitmap.Config.ARGB_8888)};
     }
 
-    private static Bitmap[] fit(int[] px, int[] detail, int s, float share) {
+    private static Bitmap[] fit(int[] px, int s, float share) {
         Rect r = new Rect(s, s, 0, 0);
         for (int y = 0; y < s; y++)
             for (int x = 0; x < s; x++)
                 if ((px[y * s + x] >>> 24) > 40) r.union(x, y, x + 1, y + 1);
-        Bitmap[] out = {Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888), null};
-        if (r.left >= r.right) return out;
-        float k = s * share / Math.max(r.width(), r.height());
-        float w = r.width() * k, h = r.height() * k;
-        RectF to = new RectF((s - w) / 2, (s - h) / 2, (s + w) / 2, (s + h) / 2);
-        Paint p = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
-        new Canvas(out[0]).drawBitmap(Bitmap.createBitmap(px, s, s, Bitmap.Config.ARGB_8888), r, to, p);
-        if (detail != null) {
-            out[1] = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
-            new Canvas(out[1]).drawBitmap(Bitmap.createBitmap(detail, s, s, Bitmap.Config.ARGB_8888), r, to, p);
+        Bitmap out = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
+        if (r.left < r.right) {
+            float k = s * share / Math.max(r.width(), r.height());
+            float w = r.width() * k, h = r.height() * k;
+            new Canvas(out).drawBitmap(Bitmap.createBitmap(px, s, s, Bitmap.Config.ARGB_8888), r,
+                    new RectF((s - w) / 2, (s - h) / 2, (s + w) / 2, (s + h) / 2),
+                    new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG));
         }
-        return out;
+        return new Bitmap[]{out, null};
     }
 
     private static void emboss(Canvas c, Bitmap mask, Bitmap detail, int s) {
