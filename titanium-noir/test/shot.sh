@@ -1,5 +1,6 @@
 set -e
 adb install TitaniumNoir.apk
+adb install fixture.apk
 adb shell am start -W -n in.arceas.titaniumnoir/.MainActivity
 sleep 20
 # tap "All apps" (left half of the bottom bar)

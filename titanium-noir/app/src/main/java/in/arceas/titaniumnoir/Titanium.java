@@ -41,7 +41,8 @@ final class Titanium {
         float in = s * .008f;
         c.drawRoundRect(new RectF(in, in, s - in, s - in), rad - in, rad - in, p);
 
-        emboss(c, mask(icon, s), s);
+        Bitmap[] logo = logo(icon, s);
+        emboss(c, logo[0], logo[1], s);
         return out;
     }
 
@@ -59,54 +60,58 @@ final class Titanium {
         return px;
     }
 
-    /** The symbol, scaled to sit in the middle of the tile. */
-    private static Bitmap mask(Drawable icon, int s) {
+    /** {shape, detail}: the symbol's mask and, for picture-like icons, its titanium relief (else null). */
+    private static Bitmap[] logo(Drawable icon, int s) {
+        int[] art;
         Drawable layer = null;
-        Bitmap art;
         if (icon instanceof AdaptiveIconDrawable) {
             AdaptiveIconDrawable a = (AdaptiveIconDrawable) icon;
+            Bitmap both = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
+            Canvas c = new Canvas(both);
+            for (Drawable d : new Drawable[]{a.getBackground(), a.getForeground()}) {
+                if (d != null) c.drawBitmap(draw(d, s, 1.5f), 0, 0, null);
+            }
+            art = pixels(both);
             if (Build.VERSION.SDK_INT >= 33) layer = a.getMonochrome();
             if (layer == null) layer = a.getForeground();
+        } else {
+            art = pixels(draw(icon, s, 1f));
         }
         int[] m = null;
         if (layer != null) {
             int[] px = pixels(draw(layer, s, 1.5f));
             float cov = Symbol.coverage(px);
-            if (cov > 0.03f && cov < 0.6f) m = px;
+            if (cov > 0.03f && cov < 0.6f && !Symbol.solid(px, s)) m = px;
         }
         if (m == null) {
-            if (icon instanceof AdaptiveIconDrawable) {
-                AdaptiveIconDrawable a = (AdaptiveIconDrawable) icon;
-                art = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
-                Canvas c = new Canvas(art);
-                for (Drawable d : new Drawable[]{a.getBackground(), a.getForeground()}) {
-                    if (d != null) c.drawBitmap(draw(d, s, 1.5f), 0, 0, null);
-                }
-            } else {
-                art = draw(icon, s, 1f);
-            }
-            m = Symbol.fromArt(pixels(art), s);
-            if (m == null) m = pixels(art); // last resort: the whole logo's outline
+            int[] cut = Symbol.fromArt(art, s);
+            if (cut != null && !Symbol.solid(cut, s)) m = cut;
         }
-        Bitmap b = Bitmap.createBitmap(m, s, s, Bitmap.Config.ARGB_8888);
-        return fit(b, m, s);
+        if (m != null) return fit(m, null, s, .56f);
+        // No clean symbol: keep the whole picture and recolour it.
+        return fit(art, Symbol.relief(art, art), s, .74f);
     }
 
-    private static Bitmap fit(Bitmap b, int[] px, int s) {
+    private static Bitmap[] fit(int[] px, int[] detail, int s, float share) {
         Rect r = new Rect(s, s, 0, 0);
         for (int y = 0; y < s; y++)
             for (int x = 0; x < s; x++)
                 if ((px[y * s + x] >>> 24) > 40) r.union(x, y, x + 1, y + 1);
-        Bitmap out = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
+        Bitmap[] out = {Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888), null};
         if (r.left >= r.right) return out;
-        float k = s * .56f / Math.max(r.width(), r.height());
+        float k = s * share / Math.max(r.width(), r.height());
         float w = r.width() * k, h = r.height() * k;
-        new Canvas(out).drawBitmap(b, r, new RectF((s - w) / 2, (s - h) / 2, (s + w) / 2, (s + h) / 2),
-                new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG));
+        RectF to = new RectF((s - w) / 2, (s - h) / 2, (s + w) / 2, (s + h) / 2);
+        Paint p = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
+        new Canvas(out[0]).drawBitmap(Bitmap.createBitmap(px, s, s, Bitmap.Config.ARGB_8888), r, to, p);
+        if (detail != null) {
+            out[1] = Bitmap.createBitmap(s, s, Bitmap.Config.ARGB_8888);
+            new Canvas(out[1]).drawBitmap(Bitmap.createBitmap(detail, s, s, Bitmap.Config.ARGB_8888), r, to, p);
+        }
         return out;
     }
 
-    private static void emboss(Canvas c, Bitmap mask, int s) {
+    private static void emboss(Canvas c, Bitmap mask, Bitmap detail, int s) {
         Paint blur = new Paint(Paint.ANTI_ALIAS_FLAG);
         blur.setMaskFilter(new BlurMaskFilter(s * .02f, BlurMaskFilter.Blur.NORMAL));
         int[] off = new int[2];
@@ -115,7 +120,8 @@ final class Titanium {
         p.setColor(0xD9000000);
         c.drawBitmap(shadow, off[0] + s * .015f, off[1] + s * .025f, p);
 
-        c.drawBitmap(tint(mask, s, new LinearGradient(s * .2f, s * .2f, s * .8f, s * .8f,
+        if (detail != null) c.drawBitmap(detail, 0, 0, null);
+        else c.drawBitmap(tint(mask, s, new LinearGradient(s * .2f, s * .2f, s * .8f, s * .8f,
                 new int[]{0xFFD2DEED, 0xFF8B9BAF, 0xFF4E627B, 0xFFD2DEED, 0xFF4E627B},
                 new float[]{0, .38f, .52f, .62f, 1}, Shader.TileMode.CLAMP)), 0, 0, null);
 

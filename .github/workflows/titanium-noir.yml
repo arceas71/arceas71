@@ -15,10 +15,13 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.9' }
+      - name: Keep one signing key so updates install over the old app
+        uses: actions/cache@v4
+        with: { path: ~/.android/debug.keystore, key: titanium-noir-debug-key }
       - name: Test
         run: javac -d /tmp/t titanium-noir/app/src/main/java/in/arceas/titaniumnoir/Symbol.java titanium-noir/test/SymbolTest.java && java -cp /tmp/t SymbolTest
       - name: Build
-        run: gradle --no-daemon -p titanium-noir assembleDebug && cp titanium-noir/app/build/outputs/apk/debug/app-debug.apk TitaniumNoir.apk
+        run: gradle --no-daemon -p titanium-noir assembleDebug && cp titanium-noir/fixture/build/outputs/apk/debug/fixture-debug.apk fixture.apk && cp titanium-noir/app/build/outputs/apk/debug/app-debug.apk TitaniumNoir.apk
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
@@ -34,7 +37,7 @@ jobs:
         with: { name: titanium-noir, path: "TitaniumNoir.apk\n*.png" }
       - name: Release
         env: { GH_TOKEN: '${{ github.token }}' }
-        run: gh release create "titanium-noir-$GITHUB_RUN_NUMBER" TitaniumNoir.apk *.png --target "$GITHUB_SHA" --title "Titanium Noir test $GITHUB_RUN_NUMBER" --notes "Debug-signed test build. Uninstall the old one before installing a newer one." --prerelease
+        run: gh release create "titanium-noir-$GITHUB_RUN_NUMBER" TitaniumNoir.apk *.png --target "$GITHUB_SHA" --title "Titanium Noir test $GITHUB_RUN_NUMBER" --notes "Debug-signed test build. Uninstall version 0.1 once; later versions install over this one." --prerelease
       - name: Save screenshot to a branch for review
         run: |
           git checkout --orphan shots && git rm -rfq --cached . && git add -f drawer.png

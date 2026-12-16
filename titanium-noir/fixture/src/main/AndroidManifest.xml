@@ -1,0 +1,5 @@
+<manifest xmlns:android="http://schemas.android.com/apk/res/android"><application android:hasCode="false">
+<activity android:name="android.app.Activity"/>
+<activity-alias android:name=".A" android:targetActivity="android.app.Activity" android:exported="true" android:label="A Art" android:icon="@drawable/art"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity-alias>
+<activity-alias android:name=".B" android:targetActivity="android.app.Activity" android:exported="true" android:label="A Dial" android:icon="@drawable/dial"><intent-filter><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent-filter></activity-alias>
+</application></manifest>

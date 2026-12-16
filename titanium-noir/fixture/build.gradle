@@ -1,0 +1,2 @@
+plugins { id 'com.android.application' }
+android { namespace 'in.arceas.fixture'; compileSdk 34; defaultConfig { minSdk 26; targetSdk 34 } }

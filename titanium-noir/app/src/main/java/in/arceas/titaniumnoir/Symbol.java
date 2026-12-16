@@ -11,6 +11,46 @@ public final class Symbol {
         return n / (float) px.length;
     }
 
+    /** True when the shape is little more than a filled square or circle, so a flat fill would hide the logo. */
+    public static boolean solid(int[] px, int size) {
+        int n = 0, l = size, t = size, r = -1, b = -1;
+        for (int i = 0; i < px.length; i++) {
+            if ((px[i] >>> 24) <= 96) continue;
+            int x = i % size, y = i / size;
+            n++;
+            l = Math.min(l, x); r = Math.max(r, x); t = Math.min(t, y); b = Math.max(b, y);
+        }
+        return n > 0 && n > 0.72f * (r - l + 1) * (b - t + 1);
+    }
+
+    /** The artwork recoloured in titanium by brightness, cut to the mask, so its detail stays visible. */
+    public static int[] relief(int[] art, int[] mask) {
+        int[] ramp = {0x131922, 0x4E627B, 0x8B9BAF, 0xD2DEED};
+        int lo = 255, hi = 0;
+        for (int i = 0; i < art.length; i++) {
+            if ((mask[i] >>> 24) <= 96) continue;
+            int y = luma(art[i]);
+            lo = Math.min(lo, y); hi = Math.max(hi, y);
+        }
+        int[] out = new int[art.length];
+        for (int i = 0; i < art.length; i++) {
+            float v = hi - lo < 12 ? 2f : Math.max(0, Math.min(1, (luma(art[i]) - lo) / (float) (hi - lo))) * 3;
+            int k = Math.min(2, (int) v);
+            float f = v - k;
+            int c = 0;
+            for (int shift = 0; shift <= 16; shift += 8) {
+                int a = (ramp[k] >> shift) & 255, z = (ramp[k + 1] >> shift) & 255;
+                c |= Math.round(a + (z - a) * f) << shift;
+            }
+            out[i] = (mask[i] & 0xFF000000) | c;
+        }
+        return out;
+    }
+
+    private static int luma(int p) {
+        return (((p >> 16) & 255) * 54 + ((p >> 8) & 255) * 183 + (p & 255) * 19) >> 8;
+    }
+
     /** Alpha mask of whatever differs from the colour around the icon's rim; null if nothing usable. */
     public static int[] fromArt(int[] px, int size) {
         long r = 0, g = 0, b = 0, n = 0;
