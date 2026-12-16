@@ -58,7 +58,7 @@ public final class Symbol {
     /** Average colour around the rim, or null when the rim is transparent. */
     private static double[] rim(int[] px, int size) {
         double r = 0, g = 0, b = 0;
-        int n = 0, lo = size / 5, hi = size - 1 - lo;
+        int n = 0, lo = size / 16, hi = size - 1 - lo;
         for (int i = lo; i <= hi; i++) {
             for (int p : new int[]{px[lo * size + i], px[hi * size + i], px[i * size + lo], px[i * size + hi]}) {
                 if ((p >>> 24) < 128) continue;
