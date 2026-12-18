@@ -1,11 +1,14 @@
 name: Titanium Noir APK
 on:
   push:
-    branches: [titanium-noir, main]
+    branches: [titanium-noir]
     paths: ['titanium-noir/**', '.github/workflows/titanium-noir.yml']
   workflow_dispatch:
 permissions:
   contents: write
+concurrency:
+  group: titanium-noir
+  cancel-in-progress: false
 jobs:
   build:
     runs-on: ubuntu-latest
@@ -15,31 +18,83 @@ jobs:
         with: { distribution: temurin, java-version: '17' }
       - uses: gradle/actions/setup-gradle@v4
         with: { gradle-version: '8.9' }
-      - name: Keep one signing key so updates install over the old app
-        uses: actions/cache@v4
-        with: { path: ~/.android/debug.keystore, key: titanium-noir-debug-key }
-      - name: Test
-        run: javac -d /tmp/t titanium-noir/app/src/main/java/in/arceas/titaniumnoir/Symbol.java titanium-noir/test/SymbolTest.java && java -cp /tmp/t SymbolTest
+      - run: mkdir -p out
+
+      # One signing key for every build, so each update installs over the one before.
+      # It is made on the very first build and kept in the Actions cache, never in the repo.
+      - name: Restore the signing key
+        id: key
+        uses: actions/cache/restore@v4
+        with: { path: titanium-noir/noir.jks, key: titanium-noir-key-1 }
+      - name: Make the signing key the first time
+        if: steps.key.outputs.cache-hit != 'true'
+        run: keytool -genkeypair -keystore titanium-noir/noir.jks -storetype PKCS12 -storepass noirnoir -keypass noirnoir -alias noir -keyalg RSA -keysize 2048 -validity 36500 -dname "CN=Titanium Noir"
+      - name: Keep the signing key for the next builds
+        if: steps.key.outputs.cache-hit != 'true'
+        uses: actions/cache/save@v4
+        with: { path: titanium-noir/noir.jks, key: titanium-noir-key-1 }
+
+      - name: Test the icon renderer, the layout and the widget picker
+        shell: bash
+        run: |
+          src=titanium-noir/app/src/main/java/in/arceas/titaniumnoir
+          mkdir -p /tmp/t
+          javac -d /tmp/t $src/Render.java $src/Metrics.java $src/Pick.java titanium-noir/test/UnitTests.java
+          java -cp /tmp/t in.arceas.titaniumnoir.UnitTests | tee out/unit.txt
+
       - name: Build
-        run: gradle --no-daemon -p titanium-noir assembleDebug && cp titanium-noir/fixture/build/outputs/apk/debug/fixture-debug.apk fixture.apk && cp titanium-noir/app/build/outputs/apk/debug/app-debug.apk TitaniumNoir.apk
+        shell: bash
+        run: |
+          gradle --no-daemon -p titanium-noir assembleDebug 2>&1 | tee out/build.log
+          cp titanium-noir/app/build/outputs/apk/debug/app-debug.apk TitaniumNoir.apk
+          cp titanium-noir/fixture/build/outputs/apk/debug/fixture-debug.apk fixture.apk
+
+      - name: Show which key signed the app
+        run: |
+          apksigner=$(ls "$ANDROID_HOME"/build-tools/*/apksigner | sort -V | tail -1)
+          "$apksigner" verify --print-certs TitaniumNoir.apk > out/cert.txt 2>&1 || true
+          grep -i "sha-256" out/cert.txt || true
+
       - name: Enable KVM
         run: |
           echo 'KERNEL=="kvm", GROUP="kvm", MODE="0666", OPTIONS+="static_node=kvm"' | sudo tee /etc/udev/rules.d/99-kvm4all.rules
           sudo udevadm control --reload-rules && sudo udevadm trigger --name-match=kvm
-      - name: Screenshot on an Android 13 emulator
+
+      - name: Run it on an Android 13 emulator set up like the phone
+        continue-on-error: true
         uses: reactivecircus/android-emulator-runner@v2
         with:
           api-level: 33
           arch: x86_64
           target: google_apis
+          profile: pixel_5
+          ram-size: 3072M
+          disable-animations: false
           script: bash titanium-noir/test/shot.sh
-      - uses: actions/upload-artifact@v4
-        with: { name: titanium-noir, path: "TitaniumNoir.apk\n*.png" }
-      - name: Release
-        env: { GH_TOKEN: '${{ github.token }}' }
-        run: gh release create "titanium-noir-$GITHUB_RUN_NUMBER" TitaniumNoir.apk *.png --target "$GITHUB_SHA" --title "Titanium Noir test $GITHUB_RUN_NUMBER" --notes "Debug-signed test build. Installs over version 0.2 and later." --prerelease
-      - name: Save screenshot to a branch for review
+
+      - name: Save the screenshots and logs to a branch for review
+        if: always()
         run: |
-          git checkout --orphan shots && git rm -rfq --cached . && git add -f *.png
-          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm screenshot
+          git checkout --orphan shots
+          git rm -rfq --cached .
+          git add -f out
+          git -c user.name=ci -c user.email=ci@users.noreply.github.com commit -qm "run $GITHUB_RUN_NUMBER for $GITHUB_SHA"
           git push -f origin HEAD:titanium-noir-shots
+      - uses: actions/upload-artifact@v4
+        if: always()
+        with:
+          name: titanium-noir
+          path: |
+            out
+            TitaniumNoir.apk
+
+      - name: Stop here if the launcher crashed
+        run: test "$(cat out/alive.txt)" = alive
+
+      - name: Release
+        if: github.event_name == 'workflow_dispatch' || contains(github.event.head_commit.message, '[release]')
+        env: { GH_TOKEN: '${{ github.token }}' }
+        run: |
+          gh release create "titanium-noir-$GITHUB_RUN_NUMBER" TitaniumNoir.apk --target "$GITHUB_SHA" \
+            --title "Titanium Noir 0.5" --prerelease \
+            --notes "A full launcher: home screen, widgets, folders, drag and drop, A to Z drawer, with the titanium icons. Debug-signed with one fixed key, so later builds install over this one. Uninstall any older Titanium Noir once first."

@@ -1,0 +1,9 @@
+<FrameLayout xmlns:android="http://schemas.android.com/apk/res/android"
+    android:layout_width="match_parent" android:layout_height="match_parent">
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_gravity="top|start" android:layout_marginTop="36dp" android:layout_marginStart="14dp"
+        android:text="WED 16 DEC 2026" android:textColor="#C9CDD6" android:textSize="12sp" android:fontFamily="monospace"/>
+    <TextView android:layout_width="wrap_content" android:layout_height="wrap_content"
+        android:layout_gravity="top|start" android:layout_marginTop="58dp" android:layout_marginStart="10dp"
+        android:text="20:13" android:textColor="#FFFFFF" android:textSize="52sp" android:fontFamily="monospace"/>
+</FrameLayout>
