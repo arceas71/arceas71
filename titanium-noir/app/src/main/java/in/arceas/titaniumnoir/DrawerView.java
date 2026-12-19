@@ -94,7 +94,10 @@ final class DrawerView extends FrameLayout {
 
         Glyph gear = new Glyph(c, Glyph.GEAR, 0xFFD2DEED);
         gear.setPadding(m.px(14), m.px(14), m.px(14), m.px(14));
-        gear.setOnClickListener(v -> listener.settings());
+        gear.setOnClickListener(v -> {
+            hideKeyboard();
+            listener.settings();
+        });
         LayoutParams gp = new LayoutParams(m.px(76), m.px(76));
         gp.leftMargin = m.px(620);
         gp.topMargin = top - m.px(4);
@@ -145,6 +148,7 @@ final class DrawerView extends FrameLayout {
             listener.launch(shown.get(i), v);
         });
         grid.setOnItemLongClickListener((p, v, i, id) -> {
+            hideKeyboard(); // the menu that follows would otherwise open behind the keyboard
             if (v instanceof Tile) listener.hold(shown.get(i), (Tile) v);
             return true;
         });

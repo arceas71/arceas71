@@ -228,6 +228,10 @@ if at YouTube; then
   shot 24_after_drawer_drag
 fi
 
+# Back to a plain home screen (this also closes the drawer if a step above left it open)
+key KEYCODE_HOME
+key KEYCODE_HOME
+
 # Drag the folder onto the Remove pill
 if at Work; then
   drag "$X" "$Y" 360 "$PILL" 25_to_remove
@@ -248,7 +252,7 @@ if tap "Set up my widgets"; then
       launcher_log | grep -q "setup finished" && break
     else
       shot "29_setup_other_app_$i"
-      key KEYCODE_BACK
+      key KEYCODE_HOME
     fi
   done
   sleep 2

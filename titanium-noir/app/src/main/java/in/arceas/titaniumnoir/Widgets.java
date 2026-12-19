@@ -48,6 +48,8 @@ final class Widgets {
     private final Map<Integer, WidgetBox> boxes = new HashMap<>();
     private final List<Pick.Want> queue = new ArrayList<>();
     private Job job;
+    /** A widget's setup screen was started, and whether the launcher has gone to the background for it since. */
+    private boolean configuring, away;
     private int added, missing, skipped;
     final AppWidgetManager manager;
     final AppWidgetHost host;
@@ -153,6 +155,7 @@ final class Widgets {
     /** Passes on what an activity returned. False if it was not about widgets. */
     boolean result(int request, int code) {
         if (request != BIND && request != CONFIGURE) return false;
+        configuring = away = false;
         if (job == null) return true;
         if (code != Activity.RESULT_OK) {
             skip();
@@ -171,12 +174,30 @@ final class Widgets {
         if (info != null && info.configure != null && !optional) {
             try {
                 host.startAppWidgetConfigureActivityForResult(a, job.id, 0, CONFIGURE, null);
+                configuring = true;
+                away = false;
                 return;
             } catch (ActivityNotFoundException | SecurityException e) {
                 Log.w(TAG, "configure", e);
             }
         }
         done();
+    }
+
+    /** The launcher went to the background: if a setup screen is the reason, remember it. */
+    void paused() {
+        if (job != null && configuring) away = true;
+    }
+
+    /**
+     * The launcher is on screen again. A widget's setup screen that is still open somewhere else and gave no
+     * answer (Gmail's can stay on its welcome pages) counts as backed out of, so the rest of the setup carries on.
+     */
+    void resumed() {
+        if (job == null || !configuring || !away) return;
+        configuring = away = false;
+        Log.i(TAG, "setup screen left without an answer");
+        skip();
     }
 
     private void done() {

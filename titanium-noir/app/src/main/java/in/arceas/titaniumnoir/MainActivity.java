@@ -166,6 +166,16 @@ public class MainActivity extends Activity {
         widgets.listen(true);
     }
 
+    @Override protected void onResume() {
+        super.onResume();
+        widgets.resumed();
+    }
+
+    @Override protected void onPause() {
+        widgets.paused();
+        super.onPause();
+    }
+
     @Override protected void onStop() {
         widgets.listen(false);
         closeDrawer(false);
