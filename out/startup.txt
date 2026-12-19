@@ -1,0 +1,17 @@
+--------- beginning of main
+12-19 14:44:05.192  3969  3969 I TitaniumNoir: metrics 720x1600 status=145 left=20 top=201 cellW=136 cellH=175 icon=106 dotsY=1321 dockTop=1434
+12-19 14:44:05.369  3969  4028 I TitaniumNoir: launcher apps seen 20, packages seen 207
+12-19 14:44:05.890  3969  3969 I TitaniumNoir: home ready, apps=20
+12-19 14:44:08.407  3969  3969 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.googlequicksearchbox
+12-19 14:44:08.529  3969  3969 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.apps.messaging
+12-19 14:44:08.594  3969  3969 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.apps.docs
+12-19 14:44:08.692  3969  3969 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.gms
+12-19 14:44:08.720  3969  3969 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.gsf
+12-19 14:44:08.969  3969  3969 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.android.settings
+12-19 14:44:08.969  3969  3969 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.settings.intelligence
+12-19 14:44:09.002  3969  3969 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.android.remoteprovisioner
+12-19 14:44:09.036  3969  3969 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.android.traceur
+12-19 14:44:09.387  3969  4028 I TitaniumNoir: icons ready 20
+12-19 14:44:10.069  3969  4028 I TitaniumNoir: launcher apps seen 20, packages seen 207
+12-19 14:44:11.461  3969  3969 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.android.nfc
+12-19 14:44:12.493  3969  4028 I TitaniumNoir: launcher apps seen 20, packages seen 207

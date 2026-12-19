@@ -1,0 +1,53 @@
+14:43:40 install
+14:44:13 system has 20 launcher apps besides this one, the launcher saw 20 (207 packages)
+14:44:14 grid left=20 top=201 cell=136x175 status=145
+14:44:14 shot 01_welcome
+14:44:17 tapped Later
+14:44:19 shot 02_home
+14:44:24 shot 03_page2
+14:44:26 shot 04_page3
+14:44:31 shot 05_back_on_page1
+14:44:37 shot 06_app_menu_swipe
+14:44:42 shot 07_app_menu_events
+14:44:46 tapped Settings
+14:44:51 shot 08_settings_app
+14:44:54 shot 09_back_from_settings
+14:44:59 shot 10_dragging
+14:45:02 shot 11_dropped
+14:45:07 shot 12_joining
+14:45:09 shot 13_folder_made
+14:45:14 shot 14_folder_open
+14:45:16 tapped Rename
+14:45:22 shot 15_renaming
+14:45:24 tapped Save
+14:45:27 shot 16_renamed
+14:45:31 shot 17_google_folder
+14:45:35 shot 18_drawer
+14:45:38 tapped Enter an app name
+14:45:42 shot 19_search
+14:45:45 shot 20_letter_strip
+14:45:52 shot 21_drawer_menu
+14:45:54 tapped Add to home
+14:45:58 shot 22_added_from_menu
+14:46:00 shot 23a_drawer_opened
+14:46:05 shot 23_drawer_drag
+14:46:08 shot 24_after_drawer_drag
+14:46:15 shot 25_to_remove
+14:46:17 shot 26_after_remove
+14:46:19 shot 27_after_home_key
+14:46:22 shot 28_settings
+14:46:25 tapped Set up my widgets
+14:46:31 shot 29_setup_other_app_1
+14:46:39 shot 30_widgets_page1
+14:46:41 shot 31_widgets_page2
+14:46:43 shot 32_widgets_page3
+14:46:50 shot 33_widget_menu
+14:46:52 tapped Resize
+14:46:55 shot 34_widget_resize
+14:46:57 tapped Done
+14:46:59 shot 35_widget_resized
+14:47:01 tapped Phone
+14:47:09 shot 36_after_home_key_from_app
+14:47:10 shot 37_end
+14:47:18 shot 38_after_restart
+14:47:19 done: alive

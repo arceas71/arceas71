@@ -1,0 +1,26 @@
+Performing Streamed Install
+Success
+Performing Streamed Install
+Success
+Error: see logcat for details.
+java.util.concurrent.TimeoutException
+Dimming the wallpaper to: 0.85
+Physical size: 1080x2340
+Override size: 720x1600
+Physical density: 440
+Override density: 320
+2
+Starting: Intent { act=android.intent.action.MAIN cat=[android.intent.category.HOME] }
+Status: ok
+LaunchState: COLD
+Activity: in.arceas.titaniumnoir/.MainActivity
+TotalTime: 2022
+WaitTime: 2031
+Complete
+Starting: Intent { act=android.intent.action.MAIN cat=[android.intent.category.HOME] }
+Status: ok
+LaunchState: COLD
+Activity: in.arceas.titaniumnoir/.MainActivity
+TotalTime: 614
+WaitTime: 621
+Complete
