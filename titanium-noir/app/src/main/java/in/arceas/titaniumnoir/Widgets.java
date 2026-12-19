@@ -48,7 +48,7 @@ final class Widgets {
     private final Map<Integer, WidgetBox> boxes = new HashMap<>();
     private final List<Pick.Want> queue = new ArrayList<>();
     private Job job;
-    private int added, missing;
+    private int added, missing, skipped;
     final AppWidgetManager manager;
     final AppWidgetHost host;
 
@@ -155,7 +155,7 @@ final class Widgets {
         if (request != BIND && request != CONFIGURE) return false;
         if (job == null) return true;
         if (code != Activity.RESULT_OK) {
-            stop("Widget not added");
+            skip();
         } else if (request == BIND) {
             configure();
         } else {
@@ -192,6 +192,21 @@ final class Widgets {
             a.toast("No room for that widget");
         }
         next();
+    }
+
+    /** Backing out of one widget's permission or setup screen leaves the others of the setup to carry on. */
+    private void skip() {
+        Job j = job;
+        job = null;
+        forget(j.id);
+        saveJob();
+        Log.i(TAG, "skipped " + j.provider.flattenToShortString());
+        if (j.setup) {
+            skipped++;
+            next();
+        } else {
+            a.toast("Widget not added");
+        }
     }
 
     private void stop(String why) {
@@ -242,7 +257,7 @@ final class Widgets {
         if (job != null) return;
         queue.clear();
         for (Pick.Want w : Pick.SETUP) queue.add(w);
-        added = missing = 0;
+        added = missing = skipped = 0;
         saveJob();
         next();
     }
@@ -261,10 +276,12 @@ final class Widgets {
             if (onScreen(info.provider)) continue;
             add(info.provider, w, true);
         }
-        if (job == null && added + missing > 0) {
+        if (job == null && added + missing + skipped > 0) {
             a.home.goTo(0, true);
-            a.toast(added + " added" + (missing > 0 ? ", " + missing + " not installed" : ""));
-            added = missing = 0;
+            a.toast(added + " added" + (missing > 0 ? ", " + missing + " not installed" : "")
+                    + (skipped > 0 ? ", " + skipped + " skipped" : ""));
+            Log.i(TAG, "setup finished: " + added + " added, " + missing + " missing, " + skipped + " skipped");
+            added = missing = skipped = 0;
         }
     }
 

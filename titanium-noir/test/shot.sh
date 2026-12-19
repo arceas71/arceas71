@@ -9,21 +9,26 @@ say() { echo "$(date +%T) $*" | tee -a out/steps.txt; }
 shot() { adb exec-out screencap -p > "out/$1.png"; say "shot $1"; }
 swipe() { adb shell input swipe "$@"; sleep 1.6; }
 key() { adb shell input keyevent "$1"; sleep 1.2; }
+focus() { adb shell dumpsys window | grep -m1 mCurrentFocus; }
+launcher_log() { adb logcat -d -s TitaniumNoir:I; }
 
-# Taps the first thing on screen whose text starts with $1.
-tap() {
-  local label="$1" b a c d e
+# The middle of the first thing on screen whose text or description starts with $1, as "x y".
+where() {
   adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
-  b=$(adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep -m1 "text=\"$label" |
-      sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/')
-  case "$b" in
-    *[!0-9\ ]*|"") say "no '$label' on screen"; return 1 ;;
-  esac
-  read -r a c d e <<< "$b"
-  adb shell input tap $(((a + d) / 2)) $(((c + e) / 2))
-  say "tapped $label"
-  sleep 2
+  adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep -m1 -e "text=\"$1" -e "content-desc=\"$1" |
+    sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/' |
+    awk 'NF == 4 { printf "%d %d", ($1 + $3) / 2, ($2 + $4) / 2 }'
 }
+
+# Sets X and Y to where a named thing is. Fails, and says so, when it is not on screen.
+at() {
+  local p
+  p=$(where "$1")
+  if [ -z "$p" ]; then say "no '$1' on screen"; return 1; fi
+  read -r X Y <<< "$p"
+}
+
+tap() { at "$1" || return 1; adb shell input tap "$X" "$Y"; say "tapped $1"; sleep 2; }
 
 # Holds the finger on a spot, then slides it to another, takes a picture while still holding, and lets go.
 drag() { # from-x from-y to-x to-y [picture name]
@@ -39,9 +44,19 @@ drag() { # from-x from-y to-x to-y [picture name]
   sleep 2
 }
 
-# Centre of a home cell (column, row) on a 720x1600 screen.
-cx() { echo $((20 + 136 * $1 + 68)); }
-cy() { echo $((120 + 189 * $1 + 70)); }
+# Presses and lets go without moving, two ways: one long swipe with no distance, and separate down and up events.
+hold_swipe() { adb shell input swipe "$1" "$2" "$1" "$2" 1400; sleep 1.8; }
+hold_events() { adb shell input motionevent DOWN "$1" "$2"; sleep 1.4; adb shell input motionevent UP "$1" "$2"; sleep 1.8; }
+
+# Backs out of whatever app has the screen until the launcher has it again.
+return_home() {
+  local i
+  for i in 1 2 3 4 5 6 7 8; do
+    focus | grep -q "$P" && return 0
+    key KEYCODE_BACK
+  done
+  key KEYCODE_HOME
+}
 
 say "install"
 {
@@ -52,6 +67,7 @@ say "install"
   adb shell cmd overlay enable com.android.internal.systemui.navbar.gestural
   adb shell appwidget grantbind --package $P --user 0
   adb shell cmd role add-role-holder --user 0 android.app.role.HOME $P
+  adb shell cmd wallpaper set-dim-amount 0.85
   adb shell wm size
   adb shell wm density
   adb shell settings get secure navigation_mode
@@ -61,97 +77,163 @@ sleep 6
 adb logcat -c
 adb shell am start -W -n $P/.MainActivity >> out/install.txt 2>&1
 for i in $(seq 1 90); do
-  adb logcat -d -s TitaniumNoir:I | grep -q "icons ready" && break
+  launcher_log | grep -q "icons ready" && break
   sleep 2
 done
 sleep 3
-adb logcat -d -s TitaniumNoir:I > out/startup.txt
+launcher_log > out/startup.txt
+
+# Where the home grid is on this screen, from the launcher's own log.
+M=$(grep -m1 "metrics " out/startup.txt)
+num() { echo "$M" | grep -o " $1=[0-9]*" | head -1 | cut -d= -f2; }
+LEFT=$(num left); TOP=$(num top); CW=$(num cellW); CH=$(num cellH); ST=$(num status)
+PILL=$((ST + 14 + 34))   # the middle of the Remove button
+say "grid left=$LEFT top=$TOP cell=${CW}x${CH} status=$ST"
+cx() { echo $((LEFT + CW * $1 + CW / 2)); }
+cy() { echo $((TOP + CH * $1 + 70)); }
 
 shot 01_welcome
 tap "Later"
 shot 02_home
+adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && adb shell cat /sdcard/ui.xml | sed 's/>/>\n/g' > out/ui_home.txt
 
 # Pages
-swipe 600 700 120 700 250
+swipe 600 "$(cy 2)" 120 "$(cy 2)" 250
 shot 03_page2
-swipe 600 700 120 700 250
+swipe 600 "$(cy 2)" 120 "$(cy 2)" 250
 shot 04_page3
-swipe 120 700 600 700 250
-swipe 120 700 600 700 250
+swipe 120 "$(cy 2)" 600 "$(cy 2)" 250
+swipe 120 "$(cy 2)" 600 "$(cy 2)" 250
 shot 05_back_on_page1
 
-# Menu for an app on the home screen (press and hold, let go)
-swipe "$(cx 2)" "$(cy 5)" "$(cx 2)" "$(cy 5)" 1400
-shot 06_app_menu
-key KEYCODE_BACK
+# Press and hold an app, let go without moving: its menu. Both ways of holding.
+if at Calendar; then
+  hold_swipe "$X" "$Y"
+  shot 06_app_menu_swipe
+  key KEYCODE_BACK
+  hold_events "$X" "$Y"
+  shot 07_app_menu_events
+  key KEYCODE_BACK
+fi
+launcher_log > out/after_menu.txt
 
-# Move an app to an empty cell
-drag "$(cx 2)" "$(cy 5)" "$(cx 2)" "$(cy 3)" 07_dragging
-shot 08_dropped
+# Open an app and come back
+if tap "Settings"; then
+  sleep 3
+  shot 08_settings_app
+  key KEYCODE_HOME
+  sleep 1
+  shot 09_back_from_settings
+fi
 
-# Drop one app onto another: they become a folder
-drag "$(cx 3)" "$(cy 5)" "$(cx 2)" "$(cy 3)" 09_joining
-shot 10_folder_made
-adb shell input tap "$(cx 2)" "$(cy 3)"
-sleep 2
-shot 11_folder_open
-key KEYCODE_BACK
+# Move an app to an empty cell, then drop another one onto it: they become a folder
+if at Calendar; then
+  drag "$X" "$Y" "$(cx 2)" "$(cy 3)" 10_dragging
+  shot 11_dropped
+fi
+if at Settings; then
+  drag "$X" "$Y" "$(cx 2)" "$(cy 3)" 12_joining
+  shot 13_folder_made
+fi
+if at Folder; then
+  adb shell input tap "$X" "$Y"; sleep 2
+  shot 14_folder_open
+  tap "Rename" && {
+    adb shell input keyevent KEYCODE_DEL KEYCODE_DEL KEYCODE_DEL KEYCODE_DEL KEYCODE_DEL KEYCODE_DEL
+    adb shell input text Work
+    sleep 1.5
+    shot 15_renaming
+    tap "Save"
+    shot 16_renamed
+  }
+fi
 
 # A folder that comes with the layout
-adb shell input tap "$(cx 0)" "$(cy 5)"
-sleep 2
-shot 12_google_folder
-key KEYCODE_BACK
+if at Google; then
+  adb shell input tap "$X" "$Y"; sleep 2
+  shot 17_google_folder
+  key KEYCODE_BACK
+fi
 
 # The drawer
-swipe 600 700 600 250 250
-shot 13_drawer
-adb shell input tap 326 108
-sleep 1
-adb shell input text ch
-sleep 1.5
-shot 14_search
-adb shell input keyevent KEYCODE_DEL KEYCODE_DEL
-sleep 1.5
+swipe 600 "$(cy 2)" 600 $((TOP / 2 + 120)) 250
+shot 18_drawer
+if tap "Enter an app name"; then
+  adb shell input text ch
+  sleep 1.5
+  shot 19_search
+  adb shell input keyevent KEYCODE_DEL KEYCODE_DEL
+  sleep 1.5
+fi
 adb shell input motionevent DOWN 699 700
 adb shell input motionevent MOVE 699 760
 sleep 0.8
-shot 15_letter_strip
+shot 20_letter_strip
 adb shell input motionevent UP 699 760
 sleep 1.5
-swipe 92 306 92 306 1400
-shot 16_drawer_menu
-key KEYCODE_BACK
-drag 92 306 "$(cx 1)" "$(cy 2)" 17_drawer_drag
-shot 18_after_drawer_drag
+
+# Hold an app in the drawer: its menu, then add it to the home screen
+if at Maps; then
+  hold_events "$X" "$Y"
+  shot 21_drawer_menu
+  tap "Add to home" && {
+    sleep 1
+    shot 22_added_from_menu
+  }
+fi
+
+# Drag an app from the drawer onto the home screen
+swipe 600 "$(cy 2)" 600 $((TOP / 2 + 120)) 250
+if at YouTube; then
+  drag "$X" "$Y" "$(cx 1)" "$(cy 2)" 23_drawer_drag
+  shot 24_after_drawer_drag
+fi
+
+# Drag the folder onto the Remove pill
+if at Work; then
+  drag "$X" "$Y" 360 "$PILL" 25_to_remove
+  shot 26_after_remove
+fi
 
 # Home button goes to the first page
 key KEYCODE_HOME
-shot 19_after_home_key
+shot 27_after_home_key
 
-# Settings and the widget setup
-swipe 560 650 560 650 1400
-shot 20_settings
-tap "Set up my widgets"
-sleep 8
-shot 21_widgets_page1
-swipe 600 700 120 700 250
-shot 22_widgets_page2
-swipe 600 700 120 700 250
-shot 23_widgets_page3
-swipe 120 700 600 700 250
-swipe 120 700 600 700 250
+# Settings and the widget setup. Gmail's own setup screen may take over, so back out of it like a user could.
+swipe 580 "$(cy 0)" 580 "$(cy 0)" 1400
+shot 28_settings
+if tap "Set up my widgets"; then
+  for i in 1 2 3 4 5 6 7 8 9 10; do
+    sleep 4
+    if focus | grep -q "$P"; then
+      launcher_log | grep -q "setup finished" && break
+    else
+      shot "29_setup_other_app_$i"
+      key KEYCODE_BACK
+    fi
+  done
+  sleep 2
+  shot 30_widgets_page1
+  swipe 600 "$(cy 2)" 120 "$(cy 2)" 250
+  shot 31_widgets_page2
+  swipe 600 "$(cy 2)" 120 "$(cy 2)" 250
+  shot 32_widgets_page3
+  swipe 120 "$(cy 2)" 600 "$(cy 2)" 250
+  swipe 120 "$(cy 2)" 600 "$(cy 2)" 250
+fi
 adb shell dumpsys appwidget > out/appwidget.txt 2>&1
 
-# Menu for a widget
-swipe 200 300 200 300 1400
-shot 24_widget_menu
-tap "Resize"
-shot 25_widget_resize
-key KEYCODE_BACK
-shot 26_end
+# A real widget: hold it for its menu, then resize
+hold_events 224 $((TOP + CH))
+shot 33_widget_menu
+if tap "Resize"; then
+  shot 34_widget_resize
+  tap "Done"
+fi
+shot 35_end
 
-adb logcat -d -s TitaniumNoir:I AndroidRuntime:E > out/log.txt
+launcher_log > out/log.txt
+adb logcat -d -s AndroidRuntime:E >> out/log.txt
 adb shell dumpsys window | grep -E "mCurrentFocus|mFocusedApp" > out/focus.txt 2>&1
 if adb shell pidof $P | grep -q . && ! grep -q "Process: $P" out/log.txt; then
   echo alive > out/alive.txt

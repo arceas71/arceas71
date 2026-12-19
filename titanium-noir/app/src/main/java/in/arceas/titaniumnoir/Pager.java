@@ -31,22 +31,13 @@ final class Pager extends FrameLayout {
         }
     };
     private VelocityTracker speed;
-    private float x0, y0, rawX, rawY;
+    private float x0, y0;
     private boolean decided, claimed;
 
     Pager(Context c, Listener listener) {
         super(c);
         this.listener = listener;
         slop = ViewConfiguration.get(c).getScaledTouchSlop();
-    }
-
-    /** Where the finger last touched, on the screen. Used to start a drag from the right spot. */
-    float[] touch() { return new float[]{rawX, rawY}; }
-
-    @Override public boolean dispatchTouchEvent(MotionEvent e) {
-        rawX = e.getRawX();
-        rawY = e.getRawY();
-        return super.dispatchTouchEvent(e);
     }
 
     private void follow(MotionEvent e) {

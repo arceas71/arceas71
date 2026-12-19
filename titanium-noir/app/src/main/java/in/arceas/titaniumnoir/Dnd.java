@@ -9,6 +9,7 @@ import android.graphics.Rect;
 import android.graphics.RectF;
 import android.os.Handler;
 import android.os.Looper;
+import android.util.Log;
 import android.view.DragEvent;
 import android.view.HapticFeedbackConstants;
 import android.view.View;
@@ -23,6 +24,7 @@ import org.json.JSONObject;
 final class Dnd {
     static final int HOME = 0, DRAWER = 1, FOLDER = 2;
     private static final int FREE = 1, JOIN = 2, BAD = 3, REMOVE = 4;
+    private static final String TAG = "TitaniumNoir";
 
     private final class Target {
         int kind, page, x, y;
@@ -35,11 +37,11 @@ final class Dnd {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
     private final int slop;
-    private boolean active, moved;
+    private boolean active, moved, haveOrigin;
     private int source, w, h, flip;
     private JSONObject item, folder;
     private String key;
-    private float startX, startY;
+    private float originX, originY;
 
     private final Runnable flipper = new Runnable() {
         @Override public void run() {
@@ -103,10 +105,8 @@ final class Dnd {
     }
 
     private void start(View view, Bitmap picture, int pw, int ph) {
-        float[] at = a.root.touch();
-        startX = at[0];
-        startY = at[1];
         moved = false;
+        haveOrigin = false;
         flip = 0;
         View.DragShadowBuilder shadow = new View.DragShadowBuilder(view) {
             @Override public void onProvideShadowMetrics(Point size, Point touch) {
@@ -119,6 +119,7 @@ final class Dnd {
             }
         };
         active = true;
+        Log.i(TAG, "lift from " + (source == HOME ? "home" : source == DRAWER ? "drawer" : "folder"));
         ClipData clip = ClipData.newPlainText("titanium-noir", key != null ? key : "item");
         if (!view.startDragAndDrop(clip, shadow, null, View.DRAG_FLAG_OPAQUE)) {
             active = false;
@@ -163,13 +164,16 @@ final class Dnd {
 
     private void over(float x, float y) {
         if (!active) return;
-        if (!moved) {
-            int[] origin = new int[2];
-            a.root.getLocationOnScreen(origin);
-            if (Math.hypot(x + origin[0] - startX, y + origin[1] - startY) > slop) {
-                moved = true;
-                if (source == DRAWER) a.closeDrawer(true);
-            }
+        if (!haveOrigin) {
+            haveOrigin = true;
+            originX = x;
+            originY = y;
+            Log.i(TAG, "drag begins at " + Math.round(x) + "," + Math.round(y));
+        }
+        if (!moved && Math.hypot(x - originX, y - originY) > slop) {
+            moved = true;
+            Log.i(TAG, "drag moved");
+            if (source == DRAWER) a.closeDrawer(true);
         }
         if (!moved) return;
         Target t = target(x, y);
@@ -243,10 +247,9 @@ final class Dnd {
 
     private void drop(float x, float y) {
         stopFlip();
-        if (!moved) {
-            menu();
-            return;
-        }
+        if (!moved && haveOrigin && Math.hypot(x - originX, y - originY) > slop) moved = true;
+        Log.i(TAG, "drop at " + Math.round(x) + "," + Math.round(y) + (moved ? " after moving" : " without moving"));
+        if (!moved) return;
         Target t = target(x, y);
         if (t.kind == REMOVE) remove();
         else if (t.kind == FREE) place(t);
@@ -314,6 +317,8 @@ final class Dnd {
         a.home.zone(false, false);
         a.home.lift(null);
         a.home.rebuild();
+        Log.i(TAG, "drag ended" + (moved ? "" : ", opening the menu"));
+        if (!moved && a.root.hasWindowFocus()) menu();
         item = null;
         folder = null;
         key = null;

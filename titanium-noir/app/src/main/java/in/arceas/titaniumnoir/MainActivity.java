@@ -61,7 +61,7 @@ public class MainActivity extends Activity {
     private int generation;
     private boolean wantsSetup;
 
-    private final Runnable reload = this::load;
+    private final Runnable reload = () -> load(false);
     private final Runnable refresh = () -> {
         home.refresh();
         drawer.refresh();
@@ -70,11 +70,12 @@ public class MainActivity extends Activity {
     private final BroadcastReceiver packageChanges = new BroadcastReceiver() {
         @Override public void onReceive(Context c, Intent i) {
             String pkg = i.getData() == null ? null : i.getData().getSchemeSpecificPart();
+            Log.i(TAG, "package " + i.getAction() + " " + pkg);
             boolean gone = Intent.ACTION_PACKAGE_REMOVED.equals(i.getAction())
                     && !i.getBooleanExtra(Intent.EXTRA_REPLACING, false);
             if (gone && pkg != null) store.forget(pkg);
             ui.removeCallbacks(reload);
-            ui.postDelayed(reload, 400);
+            ui.postDelayed(reload, 1000);
         }
     };
 
@@ -92,6 +93,9 @@ public class MainActivity extends Activity {
         DisplayMetrics real = new DisplayMetrics();
         getWindowManager().getDefaultDisplay().getRealMetrics(real);
         metrics = new Metrics(real.widthPixels, real.heightPixels, statusBar(), navigationBar());
+        Log.i(TAG, "metrics " + metrics.w + "x" + metrics.h + " status=" + metrics.statusBar + " left=" + metrics.left
+                + " top=" + metrics.top + " cellW=" + metrics.cellW + " cellH=" + metrics.cellH
+                + " icon=" + metrics.icon + " dotsY=" + metrics.dotsY + " dockTop=" + metrics.dockTop);
 
         icons = new Icons(this);
         store = new Store(prefs, key -> apps.isEmpty() || apps.containsKey(key));
@@ -125,7 +129,7 @@ public class MainActivity extends Activity {
         ticks.addAction(Intent.ACTION_TIME_CHANGED);
         ticks.addAction(Intent.ACTION_TIMEZONE_CHANGED);
         registerReceiver(clockTicks, ticks);
-        load();
+        load(true);
     }
 
     private int statusBar() {
@@ -187,17 +191,34 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------------ the apps
 
-    /** Reads the installed apps, then draws their icons: the ones on the home screen first. */
-    private void load() {
-        final int mine = ++generation;
-        worker.execute(() -> {
-            List<Icons.App> found = icons.list();
-            ui.post(() -> {
-                if (mine != generation) return;
-                adopt(found);
-                draw(mine, found);
+    /**
+     * Reads the installed apps, then draws their icons: the ones on the home screen first.
+     * Unless forced, nothing happens when the apps are the same as before, because the system
+     * announces package changes far more often than the list of launcher apps really changes.
+     */
+    private void load(boolean force) {
+        try {
+            worker.execute(() -> {
+                List<Icons.App> found = icons.list();
+                ui.post(() -> {
+                    if (!force && same(found)) return;
+                    final int mine = ++generation;
+                    adopt(found);
+                    draw(mine, found);
+                });
             });
-        });
+        } catch (RuntimeException closed) {
+            Log.w(TAG, "apps not read", closed);
+        }
+    }
+
+    private boolean same(List<Icons.App> found) {
+        if (found.size() != list.size()) return false;
+        for (int i = 0; i < found.size(); i++) {
+            Icons.App x = found.get(i), y = list.get(i);
+            if (!x.key.equals(y.key) || !x.label.equals(y.label) || x.updated != y.updated) return false;
+        }
+        return true;
     }
 
     private void adopt(List<Icons.App> found) {
@@ -440,7 +461,7 @@ public class MainActivity extends Activity {
         icons.clear();
         for (Icons.App x : list) x.icon = null;
         refresh.run();
-        load();
+        load(true);
     }
 
     // ------------------------------------------------------------------ the drawer
