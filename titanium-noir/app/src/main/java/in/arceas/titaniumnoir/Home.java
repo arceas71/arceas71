@@ -158,7 +158,8 @@ final class Home extends FrameLayout {
         }
         if (v == null) return;
         v.setTag(o);
-        if (o == lifted) v.setVisibility(INVISIBLE);
+        // A widget's view is kept between rebuilds, so it must be shown again once it is put down.
+        v.setVisibility(o == lifted ? INVISIBLE : VISIBLE);
         LayoutParams lp = new LayoutParams(width, height);
         lp.leftMargin = x;
         lp.topMargin = y;

@@ -58,6 +58,20 @@ return_home() {
   key KEYCODE_HOME
 }
 
+# Stops the launcher and starts it the way the Home button does, then waits for its icons.
+restart_launcher() {
+  local before i
+  before=$(launcher_log | grep -c "icons ready")
+  adb shell am force-stop $P
+  sleep 2
+  adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME >> out/install.txt 2>&1
+  for i in $(seq 1 30); do
+    [ "$(launcher_log | grep -c "icons ready")" -gt "$before" ] && break
+    sleep 2
+  done
+  sleep 3
+}
+
 say "install"
 {
   adb install -r TitaniumNoir.apk
@@ -90,6 +104,22 @@ for i in $(seq 1 90); do
   sleep 2
 done
 sleep 3
+
+# What the system says is installed, against what the launcher saw. The launcher's count leaves itself out.
+system_apps() {
+  adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER 2>/dev/null |
+    tr -d '\r' | grep -cE '^[[:space:]]*[A-Za-z0-9_.]+/[A-Za-z0-9_.$]+[[:space:]]*$'
+}
+launcher_apps() { launcher_log | grep "home ready" | tail -1 | grep -o "apps=[0-9]*" | cut -d= -f2; }
+adb shell pm list packages > out/packages.txt 2>&1
+adb shell cmd package query-activities --brief -a android.intent.action.MAIN -c android.intent.category.LAUNCHER > out/launchers.txt 2>&1
+for try in 1 2 3; do
+  WANT=$(( $(system_apps) - 1 )); GOT=$(launcher_apps)
+  say "system has $WANT launcher apps besides this one, the launcher saw ${GOT:-none} ($(wc -l < out/packages.txt) packages)"
+  [ -n "$GOT" ] && [ "$GOT" -ge "$WANT" ] && break
+  say "the launcher saw too few apps, starting it again"
+  restart_launcher
+done
 launcher_log > out/startup.txt
 
 # Where the home grid is on this screen, from the launcher's own log.
@@ -250,6 +280,10 @@ if tap "Phone"; then
 fi
 launcher_log | grep -c "closing the older launcher screen" > out/older_screens.txt
 shot 37_end
+
+# Kill the launcher and start it again the way Home does: the layout and the real widgets must come back as they were.
+restart_launcher
+shot 38_after_restart
 
 launcher_log > out/log.txt
 adb logcat -d -s AndroidRuntime:E >> out/log.txt

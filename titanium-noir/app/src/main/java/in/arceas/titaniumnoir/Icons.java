@@ -65,6 +65,8 @@ final class Icons {
             found.add(a);
         }
         Collections.sort(found, (x, y) -> x.label.compareToIgnoreCase(y.label));
+        Log.i("TitaniumNoir", "launcher apps seen " + found.size() + ", packages seen "
+                + packages.getInstalledApplications(0).size());
         return found;
     }
 

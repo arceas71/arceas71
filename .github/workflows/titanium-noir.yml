@@ -96,5 +96,5 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           gh release create "titanium-noir-$GITHUB_RUN_NUMBER" TitaniumNoir.apk --target "$GITHUB_SHA" \
-            --title "Titanium Noir 0.5" --prerelease \
+            --title "Titanium Noir 0.6" --prerelease \
             --notes "A full launcher: home screen, widgets, folders, drag and drop, A to Z drawer, with the titanium icons. Debug-signed with one fixed key, so later builds install over this one. Uninstall any older Titanium Noir once first."
