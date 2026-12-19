@@ -14,7 +14,13 @@ launcher_log() { adb logcat -d -s TitaniumNoir:I; }
 
 # The middle of the first thing on screen whose text or description starts with $1, as "x y".
 where() {
-  adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+  local i
+  for i in 1 2 3; do
+    adb shell rm -f /sdcard/ui.xml
+    adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1
+    adb shell test -s /sdcard/ui.xml && break
+    sleep 1
+  done
   adb shell cat /sdcard/ui.xml | tr '>' '\n' | grep -m1 -e "text=\"$1" -e "content-desc=\"$1" |
     sed -E 's/.*bounds="\[([0-9]+),([0-9]+)\]\[([0-9]+),([0-9]+)\]".*/\1 \2 \3 \4/' |
     awk 'NF == 4 { printf "%d %d", ($1 + $3) / 2, ($2 + $4) / 2 }'
@@ -223,6 +229,7 @@ fi
 
 # Drag an app from the drawer onto the home screen
 swipe 600 "$(cy 2)" 600 $((TOP / 2 + 120)) 250
+shot 23a_drawer_opened
 if at YouTube; then
   drag "$X" "$Y" "$(cx 1)" "$(cy 2)" 23_drawer_drag
   shot 24_after_drawer_drag
