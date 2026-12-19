@@ -133,7 +133,17 @@ final class DrawerView extends FrameLayout {
             }
         };
         grid.setAdapter(adapter);
-        grid.setOnItemClickListener((p, v, i, id) -> listener.launch(shown.get(i), v));
+        grid.setOnScrollListener(new AbsListView.OnScrollListener() {
+            @Override public void onScrollStateChanged(AbsListView view, int state) {
+                if (state != SCROLL_STATE_IDLE) hideKeyboard();
+            }
+
+            @Override public void onScroll(AbsListView view, int first, int visible, int total) { }
+        });
+        grid.setOnItemClickListener((p, v, i, id) -> {
+            hideKeyboard();
+            listener.launch(shown.get(i), v);
+        });
         grid.setOnItemLongClickListener((p, v, i, id) -> {
             if (v instanceof Tile) listener.hold(shown.get(i), (Tile) v);
             return true;
@@ -177,6 +187,10 @@ final class DrawerView extends FrameLayout {
         search.setText("");
         search.clearFocus();
         grid.setSelection(0);
+        hideKeyboard();
+    }
+
+    private void hideKeyboard() {
         getContext().getSystemService(InputMethodManager.class).hideSoftInputFromWindow(search.getWindowToken(), 0);
     }
 

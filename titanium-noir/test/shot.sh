@@ -75,7 +75,16 @@ say "install"
 sleep 6
 
 adb logcat -c
-adb shell am start -W -n $P/.MainActivity >> out/install.txt 2>&1
+# Start it the way the Home button does, as a phone that has it as its home app would.
+adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME >> out/install.txt 2>&1
+for i in $(seq 1 10); do
+  launcher_log | grep -q "metrics " && break
+  sleep 2
+done
+if ! launcher_log | grep -q "metrics "; then
+  say "the home intent did not reach the launcher, starting it directly"
+  adb shell am start -W -n $P/.MainActivity >> out/install.txt 2>&1
+fi
 for i in $(seq 1 90); do
   launcher_log | grep -q "icons ready" && break
   sleep 2
@@ -121,7 +130,7 @@ launcher_log > out/after_menu.txt
 if tap "Settings"; then
   sleep 3
   shot 08_settings_app
-  key KEYCODE_HOME
+  key KEYCODE_BACK
   sleep 1
   shot 09_back_from_settings
 fi
@@ -230,7 +239,17 @@ if tap "Resize"; then
   shot 34_widget_resize
   tap "Done"
 fi
-shot 35_end
+shot 35_widget_resized
+
+# Open an app, press Home: the same launcher screen comes back, with everything still in place
+if tap "Phone"; then
+  sleep 3
+  key KEYCODE_HOME
+  sleep 2
+  shot 36_after_home_key_from_app
+fi
+launcher_log | grep -c "closing the older launcher screen" > out/older_screens.txt
+shot 37_end
 
 launcher_log > out/log.txt
 adb logcat -d -s AndroidRuntime:E >> out/log.txt

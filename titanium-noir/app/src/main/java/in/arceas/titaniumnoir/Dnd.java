@@ -143,6 +143,8 @@ final class Dnd {
             case DragEvent.ACTION_DRAG_STARTED:
                 return active;
             case DragEvent.ACTION_DRAG_ENTERED:
+                // The system gives no position here (it is always 0, 0); the location events that follow do.
+                return true;
             case DragEvent.ACTION_DRAG_LOCATION:
                 over(e.getX(), e.getY());
                 return true;

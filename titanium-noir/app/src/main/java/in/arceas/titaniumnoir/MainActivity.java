@@ -41,6 +41,12 @@ public class MainActivity extends Activity {
     private static final String TAG = "TitaniumNoir";
     private static final int ROLE = 21;
 
+    /**
+     * Opening the app from an icon and pressing Home start two separate launcher screens, in two tasks.
+     * Both would keep their own copy of the layout, so only the newest one is allowed to live.
+     */
+    private static MainActivity current;
+
     Metrics metrics;
     Store store;
     Home home;
@@ -87,6 +93,13 @@ public class MainActivity extends Activity {
 
     @Override protected void onCreate(Bundle saved) {
         super.onCreate(saved);
+        MainActivity older = current;
+        current = this;
+        if (older != null && older != this && !older.isFinishing() && !older.isDestroyed()
+                && !older.isChangingConfigurations()) {
+            Log.i(TAG, "closing the older launcher screen");
+            older.finishAndRemoveTask();
+        }
         prefs = getSharedPreferences("home", MODE_PRIVATE);
         getWindow().getDecorView().setSystemUiVisibility(View.SYSTEM_UI_FLAG_LAYOUT_STABLE
                 | View.SYSTEM_UI_FLAG_LAYOUT_FULLSCREEN | View.SYSTEM_UI_FLAG_LAYOUT_HIDE_NAVIGATION);
@@ -160,6 +173,7 @@ public class MainActivity extends Activity {
     }
 
     @Override protected void onDestroy() {
+        if (current == this) current = null;
         unregisterReceiver(packageChanges);
         unregisterReceiver(clockTicks);
         generation++;
