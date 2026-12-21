@@ -715,19 +715,24 @@ public class MainActivity extends Activity {
                 float p = from - dx / metrics.w, last = Metrics.PAGES - 1;
                 home.position(p < 0 ? p * .35f : p > last ? last + (p - last) * .35f : p);
             } else if (mode == DRAWER) {
-                setDrawer(Math.max(0f, Math.min(1f, from - dy / (metrics.h * .55f))));
+                setDrawer(Math.max(0f, Math.min(1f, from - dy / (metrics.h * .5f))));
             }
         }
 
+        /**
+         * A quick flick goes the way the finger went. The speed alone is not trusted for the direction: when
+         * touch events arrive late it can come out too small, or even backwards.
+         */
         @Override public void release(float dx, float dy, float vx, float vy) {
             if (mode == PAGES) {
                 int target = Math.round(home.position());
-                if (Math.abs(vx) > 700) target = Math.round(from) + (vx < 0 ? 1 : -1);
+                if (Math.abs(vx) > 700 && dx != 0 && (vx < 0) == (dx < 0)) target = Math.round(from) + (dx < 0 ? 1 : -1);
                 home.goTo(target, true);
             } else if (mode == DRAWER) {
-                boolean open = vy < -700 || (vy < 700 && drawerOpen > .5f);
+                boolean up = dy < 0, flick = Math.abs(vy) > 500 && (vy < 0) == up;
+                boolean open = flick ? up : drawerOpen > .4f;
                 animateDrawer(open ? 1 : 0);
-            } else if (dy > metrics.px(60) || vy > 700) {
+            } else if (dy > metrics.px(60) || (dy > metrics.px(30) && vy > 700)) {
                 notifications();
             }
         }

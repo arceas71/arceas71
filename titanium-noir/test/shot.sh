@@ -307,6 +307,10 @@ if ! at "Enter an app name"; then
   swipe 600 "$(cy 2)" 600 $((TOP / 2 + 120)) 250
 fi
 shot 39_drawer_with_new_dots
+sleep 1
+if ! at "A Art"; then
+  adb shell cat /sdcard/ui.xml | sed 's/>/>\n/g' > out/ui_drawer_without_a_art.txt
+fi
 if at "A Art"; then
   hold_events "$X" "$Y"
   shot 40_app_menu_with_shortcut

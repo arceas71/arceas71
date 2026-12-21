@@ -87,6 +87,16 @@ final class Sheet extends FrameLayout {
         return this;
     }
 
+    /** A thin line between two groups of rows. */
+    Sheet divider() {
+        View v = new View(getContext());
+        v.setBackgroundColor(0x334E627B);
+        LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Math.max(1, m.px(1)));
+        lp.setMargins(m.px(22), m.px(4), m.px(22), m.px(4));
+        list.addView(v, lp);
+        return this;
+    }
+
     /** A row with a picture, a name and a smaller line under it. */
     Sheet item(Drawable picture, String name, String small, Runnable action) {
         Context c = getContext();

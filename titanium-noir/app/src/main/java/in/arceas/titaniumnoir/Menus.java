@@ -80,8 +80,9 @@ final class Menus {
 
     /** The app's own shortcuts, if it has any, above the rest of its menu. */
     private Sheet shortcuts(Sheet s, Icons.App app) {
-        for (ShortcutInfo x : a.shortcuts(app)) s.row(String.valueOf(x.getShortLabel()), () -> a.startShortcut(x));
-        return s;
+        List<ShortcutInfo> own = a.shortcuts(app);
+        for (ShortcutInfo x : own) s.row(String.valueOf(x.getShortLabel()), () -> a.startShortcut(x));
+        return own.isEmpty() ? s : s.divider();
     }
 
     /** An app held in the drawer. */
