@@ -122,7 +122,14 @@ final class Dnd {
         Log.i(TAG, "lift from " + (source == HOME ? "home" : source == DRAWER ? "drawer" : "folder"));
         ClipData clip = ClipData.newPlainText("titanium-noir", key != null ? key : "item");
         if (!view.startDragAndDrop(clip, shadow, null, View.DRAG_FLAG_OPAQUE)) {
+            // The system could not pick it up, most likely because the finger is already off the glass.
+            // A long press that has run its course should still open the menu, not do nothing.
             active = false;
+            Log.i(TAG, "drag could not start, opening the menu");
+            if (a.root.hasWindowFocus()) menu();
+            item = null;
+            folder = null;
+            key = null;
             return;
         }
         view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);

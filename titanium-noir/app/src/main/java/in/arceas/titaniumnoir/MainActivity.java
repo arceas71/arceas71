@@ -367,11 +367,19 @@ public class MainActivity extends Activity {
     /** Marks the apps that are new: installed or updated lately, and not opened from here since. */
     private void freshen() {
         long now = System.currentTimeMillis();
+        int count = 0;
         for (Icons.App x : list) {
             long opened = prefs.getLong("opened:" + x.name.getPackageName(), 0);
             x.fresh = x.updated > opened && now - x.updated < NEW;
+            if (x.fresh) count++;
+        }
+        if (count != dots) {
+            dots = count;
+            Log.i(TAG, "new-app dots: " + count);
         }
     }
+
+    private int dots = -1;
 
     Icons.App app(String key) { return apps.get(key); }
 
@@ -430,6 +438,7 @@ public class MainActivity extends Activity {
     void startShortcut(ShortcutInfo shortcut) {
         try {
             getSystemService(LauncherApps.class).startShortcut(shortcut, null, null);
+            Log.i(TAG, "shortcut " + shortcut.getShortLabel() + " of " + shortcut.getPackage() + " started");
         } catch (RuntimeException e) {
             Log.w(TAG, "shortcut " + shortcut.getId(), e);
             toast("Could not open " + shortcut.getShortLabel());

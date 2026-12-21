@@ -6,7 +6,7 @@ def noirKey = file(System.getenv('NOIR_KEYSTORE') ?: "$rootDir/noir.jks")
 android {
     namespace 'in.arceas.titaniumnoir'
     compileSdk 34
-    defaultConfig { applicationId 'in.arceas.titaniumnoir'; minSdk 26; targetSdk 34; versionCode 7; versionName '0.7' }
+    defaultConfig { applicationId 'in.arceas.titaniumnoir'; minSdk 26; targetSdk 34; versionCode 8; versionName '0.7.1' }
     compileOptions { sourceCompatibility JavaVersion.VERSION_17; targetCompatibility JavaVersion.VERSION_17 }
     signingConfigs {
         noir {

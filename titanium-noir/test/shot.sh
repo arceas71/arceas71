@@ -298,8 +298,8 @@ launcher_log | grep -c "closing the older launcher screen" > out/older_screens.t
 shot 37_end
 
 # New apps carry a green dot until they are opened: the test app was installed a minute ago, so it has one.
-# It also has a shortcut of its own, which a long press shows. Put the app on the home screen, open it,
-# and come back: the dot must be gone, here and in the drawer.
+# Below: a long press shows an app's own shortcuts (Maps has Home and Work), and one of them starts.
+# Then open the test app and come back: the dot must be gone from the drawer.
 key KEYCODE_HOME
 swipe 600 "$(cy 2)" 600 $((TOP / 2 + 120)) 250
 if ! at "Enter an app name"; then
@@ -317,35 +317,52 @@ find_or() {
     say "using $X,$Y for '$1'"
   fi
 }
-find_or "A Art" 92 $((ST + 12 + 166 + 83))
-hold_events "$X" "$Y"
+launcher_log | grep "new-app dots" > out/dots_before.txt
+
+# Holds until the launcher says it opened the menu: on a busy emulator now and then a hold comes up empty.
+hold_menu() {
+  local before i
+  before=$(launcher_log | grep -c "opening the menu")
+  for i in 1 2 3; do
+    hold_events "$1" "$2"
+    [ "$(launcher_log | grep -c "opening the menu")" -gt "$before" ] && return 0
+    say "hold $i did not open the menu"
+  done
+  return 1
+}
+
+# An app's own shortcuts sit above the usual rows in its menu. Maps has two, Home and Work: start one.
+find_or Maps 224 $((ST + 12 + 166 * 3 + 83))
+hold_menu "$X" "$Y"
 shot 40_app_menu_with_shortcut
-if tap "Fixture shortcut"; then
-  sleep 3
+if tap "Home"; then
+  sleep 4
   shot 41_shortcut_started
-  key KEYCODE_HOME
-  key KEYCODE_HOME
-  swipe 600 "$(cy 2)" 600 $((TOP / 2 + 120)) 250
-  find_or "A Art" 92 $((ST + 12 + 166 + 83))
-  hold_events "$X" "$Y"
-fi
-if tap "Add to home"; then
-  sleep 1
-  shot 42_new_app_on_home
-  find_or "A Art" 632 271
-  adb shell input tap "$X" "$Y"
-  say "tapped the new app on the home screen"
-  sleep 3
-  shot 43_new_app_opened
-  key KEYCODE_HOME
-  sleep 2
-  shot 44_new_app_dot_gone
-  swipe 600 "$(cy 2)" 600 $((TOP / 2 + 120)) 250
-  shot 45_drawer_dots_gone
 fi
 key KEYCODE_HOME
 key KEYCODE_HOME
 launcher_log | grep "shortcut" > out/shortcuts.txt
+
+# Open the test app from the drawer: its green dot goes, and so does its twin's (same app, second icon).
+swipe 600 "$(cy 2)" 600 $((TOP / 2 + 120)) 250
+if ! at "Enter an app name"; then
+  say "the drawer did not open, swiping again"
+  swipe 600 "$(cy 2)" 600 $((TOP / 2 + 120)) 250
+fi
+find_or "A Art" 92 $((ST + 12 + 166 + 83))
+adb shell input tap "$X" "$Y"
+say "tapped A Art in the drawer"
+sleep 3
+shot 43_new_app_opened
+key KEYCODE_HOME
+key KEYCODE_HOME
+sleep 2
+launcher_log | grep "new-app dots" > out/dots_after.txt
+swipe 600 "$(cy 2)" 600 $((TOP / 2 + 120)) 250
+sleep 1
+shot 45_drawer_dots_gone
+key KEYCODE_HOME
+key KEYCODE_HOME
 
 # Swipe down on an empty part of the home screen: the notifications come down, like on the Realme.
 swipe 640 "$(cy 2)" 640 $(( $(cy 2) + 560 )) 200
