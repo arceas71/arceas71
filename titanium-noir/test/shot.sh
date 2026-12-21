@@ -292,9 +292,54 @@ fi
 launcher_log | grep -c "closing the older launcher screen" > out/older_screens.txt
 shot 37_end
 
+# New apps carry a green dot until they are opened: the test app was installed a minute ago, so it has one.
+# Put it on the home screen, open it, and come back: the dot must be gone, here and in the drawer.
+key KEYCODE_HOME
+swipe 600 "$(cy 2)" 600 $((TOP / 2 + 120)) 250
+shot 39_drawer_with_new_dots
+if at "A Art"; then
+  hold_events "$X" "$Y"
+  tap "Add to home" && {
+    sleep 1
+    shot 40_new_app_on_home
+    if tap "A Art"; then
+      sleep 3
+      shot 41_new_app_opened
+      key KEYCODE_HOME
+      sleep 2
+      shot 42_new_app_dot_gone
+      swipe 600 "$(cy 2)" 600 $((TOP / 2 + 120)) 250
+      shot 43_drawer_dots_gone
+      key KEYCODE_HOME
+      key KEYCODE_HOME
+    fi
+  }
+fi
+
+# Swipe down on an empty part of the home screen: the notifications come down, like on the Realme.
+swipe 640 "$(cy 2)" 640 $(( $(cy 2) + 560 )) 200
+sleep 1
+shot 44_notifications
+launcher_log | grep "notifications" > out/shade.txt
+adb shell cmd statusbar collapse
+sleep 1
+key KEYCODE_HOME
+shot 45_after_notifications
+
 # Kill the launcher and start it again the way Home does: the layout and the real widgets must come back as they were.
 restart_launcher
 shot 38_after_restart
+
+# And once more, looking at the very first moment: the home screen must be there with its icons, not empty.
+adb shell run-as $P ls -la files cache/icons > out/kept_files.txt 2>&1
+adb shell am force-stop $P
+sleep 2
+adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME > out/coldstart.txt 2>&1
+shot 46_cold_start_first_moment
+sleep 1
+launcher_log | grep "home shown from the kept list" | tail -1 >> out/coldstart.txt
+sleep 6
+shot 47_cold_start_settled
 
 launcher_log > out/log.txt
 adb logcat -d -s AndroidRuntime:E >> out/log.txt

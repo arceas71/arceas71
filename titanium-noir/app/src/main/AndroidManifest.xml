@@ -2,6 +2,8 @@
     <uses-permission android:name="android.permission.REQUEST_DELETE_PACKAGES"/>
     <!-- A launcher has to see every app. Without this the system can hide some of them from it. -->
     <uses-permission android:name="android.permission.QUERY_ALL_PACKAGES"/>
+    <!-- Swiping down on the home screen pulls the notifications down, like the Realme one. -->
+    <uses-permission android:name="android.permission.EXPAND_STATUS_BAR"/>
     <queries>
         <intent><action android:name="android.intent.action.MAIN"/><category android:name="android.intent.category.LAUNCHER"/></intent>
         <intent><action android:name="android.appwidget.action.APPWIDGET_UPDATE"/></intent>

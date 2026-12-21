@@ -9,7 +9,7 @@ import org.json.JSONObject;
 
 /** Where everything sits on the home screen: three pages of 5 by 6 cells and a bottom row of five. */
 final class Store {
-    static final int COLS = 5, ROWS = 6, PAGES = 3, DOCK = -1;
+    static final int COLS = 5, ROWS = 6, PAGES = 3, DOCK = -1, ANY = Integer.MIN_VALUE;
 
     private final SharedPreferences prefs;
     /** Whether an app key still leads to an app. Items that do not count as empty space. */
@@ -129,10 +129,14 @@ final class Store {
     }
 
     /** Keys of every app that is on the home screen, in folders too. */
-    java.util.Set<String> keys() {
+    java.util.Set<String> keys() { return keys(ANY); }
+
+    /** Keys of the apps on one page, or in the bottom row, in folders too. */
+    java.util.Set<String> keys(int page) {
         java.util.Set<String> out = new java.util.LinkedHashSet<>();
         for (int i = 0; i < items.length(); i++) {
             JSONObject o = items.optJSONObject(i);
+            if (o == null || (page != ANY && o.optInt("p") != page)) continue;
             if (is(o, "app")) out.add(o.optString("key"));
             if (is(o, "folder")) {
                 JSONArray keys = o.optJSONArray("keys");

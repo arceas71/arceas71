@@ -17,6 +17,8 @@ import android.os.Build;
 import android.os.Bundle;
 import android.os.Handler;
 import android.os.Looper;
+import android.os.Process;
+import android.os.SystemClock;
 import android.provider.AlarmClock;
 import android.provider.Settings;
 import android.util.DisplayMetrics;
@@ -26,6 +28,7 @@ import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 import java.util.ArrayList;
+import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
 import java.util.List;
@@ -33,6 +36,8 @@ import java.util.Map;
 import java.util.Set;
 import java.util.concurrent.ExecutorService;
 import java.util.concurrent.Executors;
+import java.util.concurrent.atomic.AtomicBoolean;
+import java.util.concurrent.atomic.AtomicInteger;
 import org.json.JSONArray;
 import org.json.JSONObject;
 
@@ -60,15 +65,27 @@ public class MainActivity extends Activity {
     private SharedPreferences prefs;
     private final Map<String, Icons.App> apps = new LinkedHashMap<>();
     private final List<Icons.App> list = new ArrayList<>();
+    /** Reads the list of apps. */
     private final ExecutorService worker = Executors.newSingleThreadExecutor();
+    /** Draws icons, a few at a time: the Narzo is slow enough that one at a time takes half a minute. */
+    private final ExecutorService painters = Executors.newFixedThreadPool(
+            Math.max(2, Math.min(4, Runtime.getRuntime().availableProcessors() - 1)), task -> new Thread(() -> {
+                Process.setThreadPriority(Process.THREAD_PRIORITY_DEFAULT + 4); // a little behind the screen itself
+                task.run();
+            }, "noir-icons"));
     private final Handler ui = new Handler(Looper.getMainLooper());
+    private final AtomicBoolean refreshing = new AtomicBoolean();
     private ValueAnimator drawerAnim;
     private float drawerOpen;
-    private int generation;
+    private volatile int generation;
     private boolean wantsSetup;
+
+    /** An app counts as new for this long after it was installed or updated, unless it is opened. */
+    private static final long NEW = 3L * 24 * 60 * 60 * 1000;
 
     private final Runnable reload = () -> load(false);
     private final Runnable refresh = () -> {
+        refreshing.set(false);
         home.refresh();
         drawer.refresh();
     };
@@ -142,7 +159,30 @@ public class MainActivity extends Activity {
         ticks.addAction(Intent.ACTION_TIME_CHANGED);
         ticks.addAction(Intent.ACTION_TIMEZONE_CHANGED);
         registerReceiver(clockTicks, ticks);
-        load(true);
+        start();
+    }
+
+    /**
+     * Shows the home screen from the list of apps and the icons kept on disk, so it is there at once.
+     * Asking the system what is installed takes a while, and happens afterwards. The very first
+     * start has nothing kept, and waits for it.
+     */
+    private void start() {
+        List<Icons.App> kept = icons.restore();
+        if (kept.isEmpty()) {
+            load(true);
+            return;
+        }
+        long begin = SystemClock.uptimeMillis();
+        adopt(kept);
+        List<Icons.App> order = ordered(kept);
+        for (Icons.App x : order) {
+            if (SystemClock.uptimeMillis() - begin > 150) break; // the rest comes in behind the screen
+            if (x.icon == null) icons.load(x);
+        }
+        Log.i(TAG, "home shown from the kept list in " + (SystemClock.uptimeMillis() - begin) + " ms");
+        draw(++generation, kept);
+        load(false);
     }
 
     private int statusBar() {
@@ -164,6 +204,10 @@ public class MainActivity extends Activity {
     @Override protected void onStart() {
         super.onStart();
         widgets.listen(true);
+        if (!list.isEmpty()) {
+            freshen();
+            soon();
+        }
     }
 
     @Override protected void onResume() {
@@ -188,6 +232,7 @@ public class MainActivity extends Activity {
         unregisterReceiver(clockTicks);
         generation++;
         worker.shutdownNow();
+        painters.shutdownNow();
         super.onDestroy();
     }
 
@@ -229,6 +274,11 @@ public class MainActivity extends Activity {
                     final int mine = ++generation;
                     adopt(found);
                     draw(mine, found);
+                    try {
+                        worker.execute(() -> icons.save(found));
+                    } catch (RuntimeException closed) {
+                        Log.w(TAG, "app list not kept", closed);
+                    }
                 });
             });
         } catch (RuntimeException closed) {
@@ -246,12 +296,17 @@ public class MainActivity extends Activity {
     }
 
     private void adopt(List<Icons.App> found) {
+        Map<String, Icons.App> before = new HashMap<>(apps);
         apps.clear();
         list.clear();
         for (Icons.App x : found) {
+            Icons.App old = before.get(x.key);
+            // An app that did not change keeps the icon it has, so nothing blinks when the list is read again.
+            if (old != null && old.icon != null && old.updated == x.updated) x.icon = old.icon;
             apps.put(x.key, x);
             list.add(x);
         }
+        freshen();
         boolean fresh = !store.load();
         if (fresh) defaults();
         drawer.setApps(list);
@@ -263,31 +318,55 @@ public class MainActivity extends Activity {
         }
     }
 
-    private void draw(int mine, List<Icons.App> found) {
-        Set<String> first = store.keys();
+    /** The home screen first (the first page, then the bottom row, then the others), then everything else. */
+    private List<Icons.App> ordered(List<Icons.App> found) {
+        Map<String, Icons.App> byKey = new HashMap<>();
+        for (Icons.App x : found) byKey.put(x.key, x);
+        Set<String> seen = new LinkedHashSet<>();
+        for (int page : new int[]{0, Metrics.DOCK, 1, 2}) seen.addAll(store.keys(page));
         List<Icons.App> order = new ArrayList<>();
-        for (Icons.App x : found) if (first.contains(x.key)) order.add(x);
-        for (Icons.App x : found) if (!first.contains(x.key)) order.add(x);
+        for (String key : seen) {
+            Icons.App x = byKey.get(key);
+            if (x != null) order.add(x);
+        }
+        for (Icons.App x : found) if (!seen.contains(x.key)) order.add(x);
+        return order;
+    }
+
+    private void draw(int mine, List<Icons.App> found) {
+        List<Icons.App> order = ordered(found);
+        AtomicInteger left = new AtomicInteger(order.size());
         try {
-            worker.execute(() -> {
-                int n = 0;
-                for (Icons.App x : order) {
+            for (Icons.App x : order) {
+                painters.execute(() -> {
                     if (mine != generation) return;
                     if (x.icon == null) icons.draw(x);
-                    if (++n % 5 == 0) soon();
-                }
-                icons.prune(found);
-                soon();
-                Log.i(TAG, "icons ready " + n);
-            });
+                    if (mine != generation) return;
+                    soon();
+                    if (left.decrementAndGet() == 0) {
+                        icons.prune(found);
+                        Log.i(TAG, "icons ready " + order.size());
+                    }
+                });
+            }
         } catch (RuntimeException closed) {
             Log.w(TAG, "icons not drawn", closed);
         }
+        if (order.isEmpty()) Log.i(TAG, "icons ready 0");
     }
 
+    /** Asks for a redraw, at most one in a short while, however many icons arrive meanwhile. */
     private void soon() {
-        ui.removeCallbacks(refresh);
-        ui.postDelayed(refresh, 60);
+        if (refreshing.compareAndSet(false, true)) ui.postDelayed(refresh, 80);
+    }
+
+    /** Marks the apps that are new: installed or updated lately, and not opened from here since. */
+    private void freshen() {
+        long now = System.currentTimeMillis();
+        for (Icons.App x : list) {
+            long opened = prefs.getLong("opened:" + x.name.getPackageName(), 0);
+            x.fresh = x.updated > opened && now - x.updated < NEW;
+        }
     }
 
     Icons.App app(String key) { return apps.get(key); }
@@ -305,6 +384,9 @@ public class MainActivity extends Activity {
     }
 
     void launch(Icons.App app, View from) {
+        prefs.edit().putLong("opened:" + app.name.getPackageName(), System.currentTimeMillis()).apply();
+        freshen();
+        soon();
         Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(app.name)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
         try {
@@ -344,6 +426,17 @@ public class MainActivity extends Activity {
     }
 
     void openFolder(JSONObject folder) { menus.folder(folder); }
+
+    /** Pulls the notifications down, as a swipe down on the Realme home screen does. */
+    void notifications() {
+        try {
+            Object bar = getSystemService("statusbar");
+            bar.getClass().getMethod("expandNotificationsPanel").invoke(bar);
+            Log.i(TAG, "notifications pulled down");
+        } catch (ReflectiveOperationException | RuntimeException e) {
+            Log.w(TAG, "notifications could not be pulled down", e);
+        }
+    }
 
     void openClock() {
         try {
@@ -533,8 +626,11 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------------ swipes
 
+    /** What a swipe that was taken over is doing: turning the pages, pulling the drawer, or pulling the notifications. */
+    private static final int PAGES = 0, DRAWER = 1, SHADE = 2;
+
     private final Pager.Listener gestures = new Pager.Listener() {
-        private boolean pages;
+        private int mode;
         private float from;
 
         @Override public boolean claim(float x, float y, boolean sideways, int direction) {
@@ -542,42 +638,48 @@ public class MainActivity extends Activity {
             if (drawerOpen > 0) {
                 if (sideways || direction < 0 || !drawer.atTop() || drawer.onStrip(x)) return false;
                 stopDrawer();
-                pages = false;
+                mode = DRAWER;
                 from = drawerOpen;
                 return true;
             }
             if (sideways) {
                 home.stop();
-                pages = true;
+                mode = PAGES;
                 from = home.position();
                 return true;
             }
-            if (direction < 0 && !home.onWidget(x, y)) {
-                stopDrawer();
-                pages = false;
-                from = 0;
+            if (!home.onWidget(x, y)) {
+                if (direction < 0) {
+                    stopDrawer();
+                    mode = DRAWER;
+                    from = 0;
+                } else {
+                    mode = SHADE;
+                }
                 return true;
             }
             return false;
         }
 
         @Override public void drag(float dx, float dy) {
-            if (pages) {
+            if (mode == PAGES) {
                 float p = from - dx / metrics.w, last = Metrics.PAGES - 1;
                 home.position(p < 0 ? p * .35f : p > last ? last + (p - last) * .35f : p);
-            } else {
+            } else if (mode == DRAWER) {
                 setDrawer(Math.max(0f, Math.min(1f, from - dy / (metrics.h * .55f))));
             }
         }
 
         @Override public void release(float dx, float dy, float vx, float vy) {
-            if (pages) {
+            if (mode == PAGES) {
                 int target = Math.round(home.position());
                 if (Math.abs(vx) > 700) target = Math.round(from) + (vx < 0 ? 1 : -1);
                 home.goTo(target, true);
-            } else {
+            } else if (mode == DRAWER) {
                 boolean open = vy < -700 || (vy < 700 && drawerOpen > .5f);
                 animateDrawer(open ? 1 : 0);
+            } else if (dy > metrics.px(60) || vy > 700) {
+                notifications();
             }
         }
 

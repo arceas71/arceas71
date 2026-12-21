@@ -12,14 +12,20 @@ import android.graphics.Canvas;
 import android.graphics.drawable.AdaptiveIconDrawable;
 import android.graphics.drawable.Drawable;
 import android.util.Log;
+import java.io.ByteArrayOutputStream;
 import java.io.File;
+import java.io.FileInputStream;
 import java.io.FileOutputStream;
 import java.io.IOException;
+import java.nio.charset.StandardCharsets;
 import java.util.ArrayList;
 import java.util.Collections;
 import java.util.HashSet;
 import java.util.List;
 import java.util.Set;
+import org.json.JSONArray;
+import org.json.JSONException;
+import org.json.JSONObject;
 
 /** The installed apps and their titanium icons, which are kept on disk between starts. */
 final class Icons {
@@ -28,6 +34,9 @@ final class Icons {
         ComponentName name;
         boolean system;
         long updated;
+        /** Set when the app was just installed or updated and has not been opened from here yet. */
+        boolean fresh;
+        /** Only known once the system has been asked; apps that were remembered from last time have none. */
         ResolveInfo info;
         volatile Bitmap icon;
     }
@@ -36,13 +45,61 @@ final class Icons {
 
     private final PackageManager packages;
     private final String self;
-    private final File folder;
+    private final File folder, remembered;
 
     Icons(Context c) {
         packages = c.getPackageManager();
         self = c.getPackageName();
         folder = new File(c.getCacheDir(), "icons");
         folder.mkdirs();
+        remembered = new File(c.getFilesDir(), "apps.json");
+    }
+
+    /** Keeps the list of apps, so the next start can show the home screen before the system has been asked. */
+    void save(List<App> apps) {
+        try {
+            JSONArray all = new JSONArray();
+            for (App a : apps) {
+                JSONObject o = new JSONObject();
+                o.put("k", a.key);
+                o.put("l", a.label);
+                o.put("s", a.system);
+                o.put("u", a.updated);
+                all.put(o);
+            }
+            File half = new File(remembered.getPath() + ".new");
+            try (FileOutputStream out = new FileOutputStream(half)) {
+                out.write(all.toString().getBytes(StandardCharsets.UTF_8));
+            }
+            if (!half.renameTo(remembered)) Log.w("TitaniumNoir", "app list not kept");
+        } catch (JSONException | IOException | RuntimeException failed) {
+            Log.w("TitaniumNoir", "app list not kept", failed);
+        }
+    }
+
+    /** The apps as the last start saw them, or none. These are quick to read but may be out of date. */
+    List<App> restore() {
+        List<App> out = new ArrayList<>();
+        try (FileInputStream in = new FileInputStream(remembered)) {
+            ByteArrayOutputStream all = new ByteArrayOutputStream();
+            byte[] buffer = new byte[8192];
+            for (int n; (n = in.read(buffer)) > 0; ) all.write(buffer, 0, n);
+            JSONArray list = new JSONArray(new String(all.toByteArray(), StandardCharsets.UTF_8));
+            for (int i = 0; i < list.length(); i++) {
+                JSONObject o = list.getJSONObject(i);
+                App a = new App();
+                a.key = o.getString("k");
+                a.name = ComponentName.unflattenFromString(a.key);
+                if (a.name == null || a.name.getPackageName().equals(self)) continue;
+                a.label = o.optString("l");
+                a.system = o.optBoolean("s");
+                a.updated = o.optLong("u");
+                out.add(a);
+            }
+        } catch (IOException | JSONException | RuntimeException none) {
+            out.clear(); // nothing saved yet, or not readable: the first start is the slow one
+        }
+        return out;
     }
 
     /** Every app with a launcher icon, by name. Icons are filled in separately with draw(). */
@@ -70,20 +127,27 @@ final class Icons {
         return found;
     }
 
-    void draw(App a) {
+    /** Reads the icon saved earlier, if there is one. Quick, so it may be done while the screen is being built. */
+    boolean load(App a) {
         File file = file(a);
-        Bitmap saved = file.exists() ? BitmapFactory.decodeFile(file.getPath()) : null;
-        if (saved != null) {
-            a.icon = saved;
-            return;
-        }
+        if (!file.exists()) return false;
+        Bitmap saved = BitmapFactory.decodeFile(file.getPath());
+        if (saved == null) return false;
+        a.icon = saved;
+        return true;
+    }
+
+    /** Gives the app its icon: the saved one, or a new one drawn from the app's own. */
+    void draw(App a) {
+        if (load(a)) return;
         try {
-            Bitmap made = make(a.info.loadIcon(packages));
+            Drawable own = a.info != null ? a.info.loadIcon(packages) : packages.getActivityIcon(a.name);
+            Bitmap made = make(own);
             a.icon = made;
-            try (FileOutputStream out = new FileOutputStream(file)) {
+            try (FileOutputStream out = new FileOutputStream(file(a))) {
                 made.compress(Bitmap.CompressFormat.PNG, 100, out);
             }
-        } catch (IOException | RuntimeException failed) {
+        } catch (IOException | PackageManager.NameNotFoundException | RuntimeException failed) {
             Log.w("TitaniumNoir", "icon for " + a.key, failed);
         }
     }

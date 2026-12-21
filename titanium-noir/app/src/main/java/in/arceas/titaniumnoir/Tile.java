@@ -13,7 +13,11 @@ import java.util.List;
 
 /** An app or a folder: its icon with the name under it. */
 final class Tile extends View {
+    /** The green of the dot the Realme home screen puts in front of the name of a new app. */
+    private static final int NEW = 0xFF34D17A;
+
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG | Paint.FILTER_BITMAP_FLAG);
+    private final Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint words = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final RectF box = new RectF();
     private Icons.App app;
@@ -43,6 +47,8 @@ final class Tile extends View {
         this.gap = gap;
         words.setTextSize(text);
         words.setShadowLayer(Math.max(2, text * .22f), 0, text * .06f, 0xCC000000);
+        dot.setColor(NEW);
+        dot.setShadowLayer(Math.max(2, text * .22f), 0, text * .06f, 0xCC000000);
         setContentDescription(label);
         invalidate();
     }
@@ -77,8 +83,15 @@ final class Tile extends View {
         box.set(x, top, x + size, top + size);
         body(c);
         if (label != null) {
-            CharSequence shown = TextUtils.ellipsize(label, words, getWidth() - size * .05f, TextUtils.TruncateAt.END);
-            c.drawText(shown, 0, shown.length(), getWidth() / 2f, top + size + gap, words);
+            boolean isNew = app != null && app.fresh;
+            float r = words.getTextSize() * .27f, space = isNew ? 2 * r + words.getTextSize() * .4f : 0;
+            CharSequence shown = TextUtils.ellipsize(label, words, getWidth() - size * .05f - space, TextUtils.TruncateAt.END);
+            float baseline = top + size + gap, middle = getWidth() / 2f + space / 2;
+            c.drawText(shown, 0, shown.length(), middle, baseline, words);
+            if (isNew) {
+                float left = middle - words.measureText(shown, 0, shown.length()) / 2;
+                c.drawCircle(left - space + r, baseline - words.getTextSize() * .32f, r, dot);
+            }
         }
         if (down) c.restore();
     }
@@ -102,9 +115,9 @@ final class Tile extends View {
     private void drawFolder(Canvas c) {
         float s = box.width(), r = s * .22f;
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(0x4D8B9BAF);
+        paint.setColor(0x3C8B9BAF);
         c.drawRoundRect(box, r, r, paint);
-        paint.setColor(0x40D2DEED);
+        paint.setColor(0x30D2DEED);
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(Math.max(1, s * .012f));
         c.drawRoundRect(box, r, r, paint);

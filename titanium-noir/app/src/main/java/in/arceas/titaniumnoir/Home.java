@@ -1,6 +1,7 @@
 package in.arceas.titaniumnoir;
 
 import android.animation.ValueAnimator;
+import android.app.WallpaperManager;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Rect;
@@ -29,6 +30,7 @@ final class Home extends FrameLayout {
     private final FrameLayout[] pages = new FrameLayout[Metrics.PAGES];
     private final Dots dots;
     private final Hint hint;
+    private final WallpaperManager wallpaper;
     private float position;
     private ValueAnimator slide;
     private JSONObject lifted;
@@ -37,6 +39,7 @@ final class Home extends FrameLayout {
         super(a);
         this.a = a;
         this.m = m;
+        wallpaper = WallpaperManager.getInstance(a);
         strip = new FrameLayout(a);
         addView(strip, new LayoutParams(m.w * Metrics.PAGES, -1));
         for (int i = 0; i < pages.length; i++) {
@@ -64,7 +67,26 @@ final class Home extends FrameLayout {
     void position(float p) {
         position = p;
         strip.setTranslationX(-p * m.w);
-        dots.position(Math.max(0, Math.min(Metrics.PAGES - 1, p)));
+        float shown = Math.max(0, Math.min(Metrics.PAGES - 1, p));
+        dots.position(shown);
+        // A wallpaper wider than the screen slides along as the pages do.
+        if (getWindowToken() != null) {
+            try {
+                wallpaper.setWallpaperOffsets(getWindowToken(), shown / (Metrics.PAGES - 1), .5f);
+            } catch (RuntimeException ignored) {
+                // the wallpaper just stays where it is
+            }
+        }
+    }
+
+    @Override protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        try {
+            wallpaper.setWallpaperOffsetSteps(1f / (Metrics.PAGES - 1), 1f);
+        } catch (RuntimeException ignored) {
+            // the wallpaper just stays where it is
+        }
+        position(position);
     }
 
     void goTo(int target, boolean animate) {
