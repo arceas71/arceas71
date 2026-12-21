@@ -1,6 +1,7 @@
 package in.arceas.titaniumnoir;
 
 import android.appwidget.AppWidgetProviderInfo;
+import android.content.pm.ShortcutInfo;
 import android.graphics.Rect;
 import android.widget.GridLayout;
 import java.util.ArrayList;
@@ -45,7 +46,7 @@ final class Menus {
         if (t.equals("app")) {
             Icons.App app = a.app(o.optString("key"));
             if (app == null) return;
-            show(open(at, 420).title(app.label)
+            show(shortcuts(open(at, 420).title(app.label), app)
                     .row("App info", () -> a.info(app))
                     .row("Uninstall", () -> a.uninstall(app))
                     .row("Remove from home", () -> remove(o)));
@@ -77,11 +78,17 @@ final class Menus {
 
     // ------------------------------------------------------------------ apps
 
+    /** The app's own shortcuts, if it has any, above the rest of its menu. */
+    private Sheet shortcuts(Sheet s, Icons.App app) {
+        for (ShortcutInfo x : a.shortcuts(app)) s.row(String.valueOf(x.getShortLabel()), () -> a.startShortcut(x));
+        return s;
+    }
+
     /** An app held in the drawer. */
     void app(String key) {
         Icons.App app = a.app(key);
         if (app == null) return;
-        show(open(null, 460).title(app.label)
+        show(shortcuts(open(null, 460).title(app.label), app)
                 .row("Add to home", () -> a.addToHome(app))
                 .row("App info", () -> a.info(app))
                 .row("Uninstall", () -> a.uninstall(app)));

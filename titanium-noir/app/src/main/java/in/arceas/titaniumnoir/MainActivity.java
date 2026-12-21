@@ -12,6 +12,8 @@ import android.content.Context;
 import android.content.Intent;
 import android.content.IntentFilter;
 import android.content.SharedPreferences;
+import android.content.pm.LauncherApps;
+import android.content.pm.ShortcutInfo;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -28,6 +30,7 @@ import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 import java.util.ArrayList;
+import java.util.Collections;
 import java.util.HashMap;
 import java.util.LinkedHashMap;
 import java.util.LinkedHashSet;
@@ -238,6 +241,7 @@ public class MainActivity extends Activity {
 
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
+        Log.i(TAG, "home pressed");
         menus.close();
         if (drawerOpen > 0) closeDrawer(true);
         else home.goTo(0, true);
@@ -395,6 +399,40 @@ public class MainActivity extends Activity {
             startActivity(i, options);
         } catch (ActivityNotFoundException | SecurityException e) {
             toast("Could not open " + app.label);
+        }
+    }
+
+    /**
+     * What an app offers on a long press, such as "New chat" or "New tab". Only the home app may ask for
+     * these, so there are none until this has been made the home app.
+     */
+    List<ShortcutInfo> shortcuts(Icons.App app) {
+        List<ShortcutInfo> out = new ArrayList<>();
+        try {
+            LauncherApps apps = getSystemService(LauncherApps.class);
+            if (apps == null || !apps.hasShortcutHostPermission()) return out;
+            List<ShortcutInfo> all = apps.getShortcuts(new LauncherApps.ShortcutQuery()
+                    .setPackage(app.name.getPackageName())
+                    .setActivity(app.name)
+                    .setQueryFlags(LauncherApps.ShortcutQuery.FLAG_MATCH_DYNAMIC
+                            | LauncherApps.ShortcutQuery.FLAG_MATCH_MANIFEST), Process.myUserHandle());
+            if (all == null) return out;
+            for (ShortcutInfo x : all) if (x.isEnabled() && x.getShortLabel() != null) out.add(x);
+            Collections.sort(out, (x, y) -> Integer.compare(x.getRank(), y.getRank()));
+            Log.i(TAG, "shortcuts for " + app.label + ": " + out.size());
+        } catch (RuntimeException e) {
+            Log.w(TAG, "shortcuts for " + app.label, e);
+            out.clear();
+        }
+        return out.size() > 4 ? new ArrayList<>(out.subList(0, 4)) : out;
+    }
+
+    void startShortcut(ShortcutInfo shortcut) {
+        try {
+            getSystemService(LauncherApps.class).startShortcut(shortcut, null, null);
+        } catch (RuntimeException e) {
+            Log.w(TAG, "shortcut " + shortcut.getId(), e);
+            toast("Could not open " + shortcut.getShortLabel());
         }
     }
 
@@ -634,9 +672,17 @@ public class MainActivity extends Activity {
         private float from;
 
         @Override public boolean claim(float x, float y, boolean sideways, int direction) {
-            if (menus.any() || dnd.active()) return false;
+            String swipe = "swipe " + (sideways ? (direction > 0 ? "right" : "left") : (direction > 0 ? "down" : "up"))
+                    + " from " + Math.round(x) + "," + Math.round(y);
+            if (menus.any() || dnd.active()) {
+                Log.i(TAG, swipe + " left alone: " + (menus.any() ? "a menu is open" : "an item is being dragged"));
+                return false;
+            }
             if (drawerOpen > 0) {
-                if (sideways || direction < 0 || !drawer.atTop() || drawer.onStrip(x)) return false;
+                if (sideways || direction < 0 || !drawer.atTop() || drawer.onStrip(x)) {
+                    Log.i(TAG, swipe + " left to the drawer");
+                    return false;
+                }
                 stopDrawer();
                 mode = DRAWER;
                 from = drawerOpen;
@@ -646,6 +692,7 @@ public class MainActivity extends Activity {
                 home.stop();
                 mode = PAGES;
                 from = home.position();
+                Log.i(TAG, swipe + " turns the pages");
                 return true;
             }
             if (!home.onWidget(x, y)) {
@@ -656,8 +703,10 @@ public class MainActivity extends Activity {
                 } else {
                     mode = SHADE;
                 }
+                Log.i(TAG, swipe + (mode == DRAWER ? " pulls the drawer" : " pulls the notifications"));
                 return true;
             }
+            Log.i(TAG, swipe + " left to the widget");
             return false;
         }
 

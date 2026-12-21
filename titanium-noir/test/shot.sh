@@ -150,6 +150,11 @@ shot 04_page3
 swipe 120 "$(cy 2)" 600 "$(cy 2)" 250
 swipe 120 "$(cy 2)" 600 "$(cy 2)" 250
 shot 05_back_on_page1
+# A swipe can be lost on a busy emulator. The Home key goes back to the first page whatever happens.
+if ! at Calendar; then
+  say "not back on the first page, using the Home key"
+  key KEYCODE_HOME
+fi
 
 # Press and hold an app, let go without moving: its menu. Both ways of holding.
 if at Calendar; then
@@ -293,38 +298,53 @@ launcher_log | grep -c "closing the older launcher screen" > out/older_screens.t
 shot 37_end
 
 # New apps carry a green dot until they are opened: the test app was installed a minute ago, so it has one.
-# Put it on the home screen, open it, and come back: the dot must be gone, here and in the drawer.
+# It also has a shortcut of its own, which a long press shows. Put the app on the home screen, open it,
+# and come back: the dot must be gone, here and in the drawer.
 key KEYCODE_HOME
 swipe 600 "$(cy 2)" 600 $((TOP / 2 + 120)) 250
+if ! at "Enter an app name"; then
+  say "the drawer did not open, swiping again"
+  swipe 600 "$(cy 2)" 600 $((TOP / 2 + 120)) 250
+fi
 shot 39_drawer_with_new_dots
 if at "A Art"; then
   hold_events "$X" "$Y"
+  shot 40_app_menu_with_shortcut
+  if tap "Fixture shortcut"; then
+    sleep 3
+    shot 41_shortcut_started
+    key KEYCODE_HOME
+    key KEYCODE_HOME
+    swipe 600 "$(cy 2)" 600 $((TOP / 2 + 120)) 250
+    at "A Art" && hold_events "$X" "$Y"
+  fi
   tap "Add to home" && {
     sleep 1
-    shot 40_new_app_on_home
+    shot 42_new_app_on_home
     if tap "A Art"; then
       sleep 3
-      shot 41_new_app_opened
+      shot 43_new_app_opened
       key KEYCODE_HOME
       sleep 2
-      shot 42_new_app_dot_gone
+      shot 44_new_app_dot_gone
       swipe 600 "$(cy 2)" 600 $((TOP / 2 + 120)) 250
-      shot 43_drawer_dots_gone
+      shot 45_drawer_dots_gone
       key KEYCODE_HOME
       key KEYCODE_HOME
     fi
   }
 fi
+launcher_log | grep "shortcut" > out/shortcuts.txt
 
 # Swipe down on an empty part of the home screen: the notifications come down, like on the Realme.
 swipe 640 "$(cy 2)" 640 $(( $(cy 2) + 560 )) 200
 sleep 1
-shot 44_notifications
+shot 46_notifications
 launcher_log | grep "notifications" > out/shade.txt
 adb shell cmd statusbar collapse
 sleep 1
 key KEYCODE_HOME
-shot 45_after_notifications
+shot 47_after_notifications
 
 # Kill the launcher and start it again the way Home does: the layout and the real widgets must come back as they were.
 restart_launcher
@@ -335,11 +355,11 @@ adb shell run-as $P ls -la files cache/icons > out/kept_files.txt 2>&1
 adb shell am force-stop $P
 sleep 2
 adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME > out/coldstart.txt 2>&1
-shot 46_cold_start_first_moment
+shot 48_cold_start_first_moment
 sleep 1
 launcher_log | grep "home shown from the kept list" | tail -1 >> out/coldstart.txt
 sleep 6
-shot 47_cold_start_settled
+shot 49_cold_start_settled
 
 launcher_log > out/log.txt
 adb logcat -d -s AndroidRuntime:E >> out/log.txt

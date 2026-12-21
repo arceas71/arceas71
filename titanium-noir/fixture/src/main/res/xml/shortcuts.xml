@@ -1,0 +1,7 @@
+<shortcuts xmlns:android="http://schemas.android.com/apk/res/android">
+    <shortcut android:shortcutId="fixture_one" android:enabled="true"
+        android:shortcutShortLabel="@string/shortcut_label" android:shortcutLongLabel="@string/shortcut_label">
+        <intent android:action="android.intent.action.VIEW" android:targetPackage="in.arceas.fixture"
+            android:targetClass="android.app.Activity"/>
+    </shortcut>
+</shortcuts>
