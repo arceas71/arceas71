@@ -53,7 +53,7 @@ public class Sample extends Service implements LocationListener,Runnable {
   boolean valid=ok&&Double.isFinite(value);
   if(valid)Meter.render(this,String.format(Locale.US,"%.1f",value),"AVG 30 S  KM/H",0);
   else Meter.render(this,null,"GPS LOST",0xffff5252);
-  h.postDelayed(()->{Meter.clock(this);stopSelf();},valid?10000:4000);
+  h.postDelayed(new Runnable(){public void run(){Meter.clock(Sample.this);stopSelf();}},valid?10000:4000);
  }
  public void onProviderDisabled(String s){end(false);}
  public void onProviderEnabled(String s){}
