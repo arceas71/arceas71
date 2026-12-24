@@ -1,8 +1,5 @@
 package in.arceas.titaniumnoir;
 
-import android.animation.Animator;
-import android.animation.AnimatorListenerAdapter;
-import android.animation.ValueAnimator;
 import android.app.Activity;
 import android.app.ActivityOptions;
 import android.app.role.RoleManager;
@@ -14,6 +11,8 @@ import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.LauncherApps;
 import android.content.pm.ShortcutInfo;
+import android.graphics.RectF;
+import android.graphics.drawable.Drawable;
 import android.net.Uri;
 import android.os.Build;
 import android.os.Bundle;
@@ -26,7 +25,6 @@ import android.provider.Settings;
 import android.util.DisplayMetrics;
 import android.util.Log;
 import android.view.View;
-import android.view.animation.DecelerateInterpolator;
 import android.widget.FrameLayout;
 import android.widget.Toast;
 import java.util.ArrayList;
@@ -78,10 +76,12 @@ public class MainActivity extends Activity {
             }, "noir-icons"));
     private final Handler ui = new Handler(Looper.getMainLooper());
     private final AtomicBoolean refreshing = new AtomicBoolean();
-    private ValueAnimator drawerAnim;
+    private Motion.Chase drawerChase;
     private float drawerOpen;
     private volatile int generation;
     private boolean wantsSetup;
+    /** Set when the launcher went out of sight, so coming back plays the small welcome. */
+    private boolean away;
 
     /** An app counts as new for this long after it was installed or updated, unless it is opened. */
     private static final long NEW = 3L * 24 * 60 * 60 * 1000;
@@ -130,7 +130,9 @@ public class MainActivity extends Activity {
                 + " top=" + metrics.top + " cellW=" + metrics.cellW + " cellH=" + metrics.cellH
                 + " icon=" + metrics.icon + " dotsY=" + metrics.dotsY + " dockTop=" + metrics.dockTop);
 
+        drawerChase = new Motion.Chase(this);
         icons = new Icons(this);
+        Log.i(TAG, "icon brightness " + icons.level() + " at start");
         store = new Store(prefs, key -> apps.isEmpty() || apps.containsKey(key));
         widgets = new Widgets(this);
         if (saved == null) widgets.reset();
@@ -216,6 +218,10 @@ public class MainActivity extends Activity {
     @Override protected void onResume() {
         super.onResume();
         widgets.resumed();
+        if (away) {
+            away = false;
+            home.enter();
+        }
     }
 
     @Override protected void onPause() {
@@ -226,6 +232,7 @@ public class MainActivity extends Activity {
     @Override protected void onStop() {
         widgets.listen(false);
         closeDrawer(false);
+        away = true;
         super.onStop();
     }
 
@@ -233,6 +240,8 @@ public class MainActivity extends Activity {
         if (current == this) current = null;
         unregisterReceiver(packageChanges);
         unregisterReceiver(clockTicks);
+        stopDrawer();
+        home.stop();
         generation++;
         worker.shutdownNow();
         painters.shutdownNow();
@@ -402,11 +411,21 @@ public class MainActivity extends Activity {
         Intent i = new Intent(Intent.ACTION_MAIN).addCategory(Intent.CATEGORY_LAUNCHER).setComponent(app.name)
                 .addFlags(Intent.FLAG_ACTIVITY_NEW_TASK | Intent.FLAG_ACTIVITY_RESET_TASK_IF_NEEDED);
         try {
-            Bundle options = from == null ? null
-                    : ActivityOptions.makeScaleUpAnimation(from, 0, 0, from.getWidth(), from.getHeight()).toBundle();
-            startActivity(i, options);
+            startActivity(i, zoomFrom(from));
         } catch (ActivityNotFoundException | SecurityException e) {
             toast("Could not open " + app.label);
+        }
+    }
+
+    /** The app opens out of the icon that was tapped, not out of the whole cell with its name. */
+    private Bundle zoomFrom(View from) {
+        if (from == null || from.getWidth() == 0) return null;
+        try {
+            RectF icon = from instanceof Tile ? ((Tile) from).iconBox() : new RectF(0, 0, from.getWidth(), from.getHeight());
+            return ActivityOptions.makeScaleUpAnimation(from, Math.round(icon.left), Math.round(icon.top),
+                    Math.round(icon.width()), Math.round(icon.height())).toBundle();
+        } catch (RuntimeException e) {
+            return null;
         }
     }
 
@@ -433,6 +452,17 @@ public class MainActivity extends Activity {
             out.clear();
         }
         return out.size() > 4 ? new ArrayList<>(out.subList(0, 4)) : out;
+    }
+
+    /** The little picture an app gives to one of its shortcuts, or null. */
+    Drawable shortcutIcon(ShortcutInfo shortcut) {
+        try {
+            LauncherApps apps = getSystemService(LauncherApps.class);
+            return apps == null ? null
+                    : apps.getShortcutIconDrawable(shortcut, getResources().getDisplayMetrics().densityDpi);
+        } catch (RuntimeException e) {
+            return null;
+        }
     }
 
     void startShortcut(ShortcutInfo shortcut) {
@@ -470,6 +500,7 @@ public class MainActivity extends Activity {
         closeDrawer(true);
         home.rebuild();
         home.goTo(at[0], true);
+        home.pop(o, 240); // once the drawer has mostly gone
     }
 
     void openFolder(JSONObject folder) { menus.folder(folder); }
@@ -505,7 +536,7 @@ public class MainActivity extends Activity {
 
     void itemMenu(JSONObject o) { menus.item(o); }
 
-    void appMenu(String key) { menus.app(key); }
+    void appMenu(String key, View from) { menus.app(key, from); }
 
     void folderAppMenu(JSONObject folder, String key) { menus.folderApp(folder, key); }
 
@@ -621,6 +652,18 @@ public class MainActivity extends Activity {
         }
     }
 
+    int level() { return icons.level(); }
+
+    /** Draws every icon again at another brightness. The ones drawn before are kept, in case it is changed back. */
+    void level(int level) {
+        if (level == icons.level()) return;
+        Log.i(TAG, "icon brightness changed to " + level);
+        icons.level(level);
+        for (Icons.App x : list) x.icon = null;
+        refresh.run();
+        load(true);
+    }
+
     void redraw() {
         icons.clear();
         for (Icons.App x : list) x.icon = null;
@@ -630,42 +673,49 @@ public class MainActivity extends Activity {
 
     // ------------------------------------------------------------------ the drawer
 
-    void openDrawer() { animateDrawer(1); }
+    void openDrawer() { animateDrawer(1, 0f); }
 
     void closeDrawer(boolean animate) {
         if (drawerOpen == 0) return;
-        if (animate) animateDrawer(0);
-        else setDrawer(0);
-    }
-
-    private void animateDrawer(float to) {
-        stopDrawer();
-        drawerAnim = ValueAnimator.ofFloat(drawerOpen, to);
-        drawerAnim.setDuration(240);
-        drawerAnim.setInterpolator(new DecelerateInterpolator(1.3f));
-        drawerAnim.addUpdateListener(v -> setDrawer((Float) v.getAnimatedValue()));
-        drawerAnim.addListener(new AnimatorListenerAdapter() {
-            @Override public void onAnimationEnd(Animator animation) {
-                if (to == 0) drawer.reset();
-            }
-        });
-        drawerAnim.start();
-    }
-
-    private void stopDrawer() {
-        if (drawerAnim != null) {
-            drawerAnim.cancel();
-            drawerAnim = null;
+        if (animate) {
+            animateDrawer(0, 0f);
+        } else {
+            stopDrawer();
+            setDrawer(0);
+            drawer.reset();
         }
     }
 
+    /**
+     * Lets the drawer go the rest of the way like a weight on a spring, carrying on at the speed the finger
+     * had. It never swings past either end: past the top it would show a gap at the bottom of the screen.
+     *
+     * @param velocity how fast the drawer was moving, in whole drawers a second
+     */
+    private void animateDrawer(float to, float velocity) {
+        stopDrawer();
+        float stiffness = to == 1f ? 380f : 440f;
+        if ((to - drawerOpen) * velocity < 0) velocity = 0; // a speed that disagrees with the move is not trusted
+        float fastest = (float) Math.sqrt(stiffness) * Math.abs(to - drawerOpen); // any faster would overshoot
+        velocity = Math.max(-fastest, Math.min(fastest, velocity));
+        drawerChase.start(drawerOpen, to, velocity, stiffness, 1f, this::setDrawer, () -> {
+            if (to == 0f) drawer.reset();
+        });
+    }
+
+    private void stopDrawer() { drawerChase.stop(); }
+
+    /** @param f 0 with the drawer away, 1 with it fully open */
     private void setDrawer(float f) {
+        f = Math.max(0f, Math.min(1f, f));
+        boolean opening = drawerOpen == 0 && f > 0;
         drawerOpen = f;
         drawer.setVisibility(f > 0 ? View.VISIBLE : View.GONE);
+        if (opening) drawer.reveal();
         drawer.setTranslationY((1 - f) * metrics.h * .5f);
         drawer.setAlpha(Math.min(1f, f * 1.6f));
         home.setAlpha(1 - f);
-        float s = 1 - .05f * f;
+        float s = 1 - .08f * f;
         home.setScaleX(s);
         home.setScaleY(s);
         home.setVisibility(f >= 1 ? View.INVISIBLE : View.VISIBLE);
@@ -736,11 +786,11 @@ public class MainActivity extends Activity {
             if (mode == PAGES) {
                 int target = Math.round(home.position());
                 if (Math.abs(vx) > 700 && dx != 0 && (vx < 0) == (dx < 0)) target = Math.round(from) + (dx < 0 ? 1 : -1);
-                home.goTo(target, true);
+                home.goTo(target, true, -vx / metrics.w);
             } else if (mode == DRAWER) {
                 boolean up = dy < 0, flick = Math.abs(vy) > 500 && (vy < 0) == up;
                 boolean open = flick ? up : drawerOpen > .4f;
-                animateDrawer(open ? 1 : 0);
+                animateDrawer(open ? 1 : 0, -vy / (metrics.h * .5f));
             } else if (dy > metrics.px(60) || (dy > metrics.px(30) && vy > 700)) {
                 notifications();
             }

@@ -3,6 +3,7 @@ package in.arceas.titaniumnoir;
 import android.appwidget.AppWidgetProviderInfo;
 import android.content.pm.ShortcutInfo;
 import android.graphics.Rect;
+import android.view.View;
 import android.widget.GridLayout;
 import java.util.ArrayList;
 import java.util.Collections;
@@ -13,7 +14,9 @@ import org.json.JSONObject;
 final class Menus {
     private final MainActivity a;
     private final Metrics m;
-    private Sheet current;
+    /** The card showing, a Sheet or a Popup, and how to close it. */
+    private Object current;
+    private Runnable closer;
 
     Menus(MainActivity a, Metrics m) {
         this.a = a;
@@ -23,20 +26,41 @@ final class Menus {
     boolean any() { return current != null; }
 
     void close() {
-        if (current != null) current.dismiss();
+        if (closer != null) closer.run();
     }
 
     private Sheet open(Rect anchor, float width) {
         close();
         Sheet[] self = new Sheet[1];
         self[0] = new Sheet(a, m, anchor, width, () -> {
-            if (current == self[0]) current = null;
+            if (current == self[0]) {
+                current = null;
+                closer = null;
+            }
         });
         current = self[0];
-        return current;
+        closer = self[0]::dismiss;
+        return self[0];
+    }
+
+    /** A card beside a held app, the way the Realme home screen shows one. */
+    private Popup pop(View from, Rect fallback) {
+        close();
+        Popup[] self = new Popup[1];
+        self[0] = new Popup(a, m, from, fallback, () -> {
+            if (current == self[0]) {
+                current = null;
+                closer = null;
+            }
+        });
+        current = self[0];
+        closer = self[0]::dismiss;
+        return self[0];
     }
 
     private void show(Sheet s) { s.show(a.root); }
+
+    private void show(Popup p) { p.show(a.root); }
 
     // ------------------------------------------------------------------ items on the home screen
 
@@ -46,22 +70,22 @@ final class Menus {
         if (t.equals("app")) {
             Icons.App app = a.app(o.optString("key"));
             if (app == null) return;
-            show(shortcuts(open(at, 420).title(app.label), app)
-                    .row("App info", () -> a.info(app))
-                    .row("Uninstall", () -> a.uninstall(app))
-                    .row("Remove from home", () -> remove(o)));
+            show(shortcuts(pop(a.home.viewOf(o), at), app)
+                    .row(Glyph.INFO, "App info", () -> a.info(app))
+                    .row(Glyph.TRASH, "Uninstall", () -> a.uninstall(app))
+                    .row(Glyph.REMOVE, "Remove from home", () -> remove(o)));
         } else if (t.equals("folder")) {
-            show(open(at, 420).title(o.optString("name"))
-                    .row("Rename", () -> rename(o))
-                    .row("Remove folder", () -> remove(o)));
+            show(pop(a.home.viewOf(o), at)
+                    .row(Glyph.EDIT, "Rename", () -> rename(o))
+                    .row(Glyph.REMOVE, "Remove folder", () -> remove(o)));
         } else if (t.equals("widget")) {
-            show(open(at, 420).title(widgetName(o))
-                    .row("Resize", () -> resize(o))
-                    .row("Remove", () -> remove(o)));
+            show(pop(null, at)
+                    .row(Glyph.RESIZE, "Resize", () -> resize(o))
+                    .row(Glyph.REMOVE, "Remove", () -> remove(o)));
         } else {
-            show(open(at, 460).title(t.equals("clock") ? "Clock" : "Search")
-                    .row("Use my own widget", a.widgets::setup)
-                    .row("Remove", () -> remove(o)));
+            show(pop(null, at)
+                    .row(Glyph.WIDGET, "Use my own widget", a.widgets::setup)
+                    .row(Glyph.REMOVE, "Remove", () -> remove(o)));
         }
     }
 
@@ -79,32 +103,32 @@ final class Menus {
     // ------------------------------------------------------------------ apps
 
     /** The app's own shortcuts, if it has any, above the rest of its menu. */
-    private Sheet shortcuts(Sheet s, Icons.App app) {
+    private Popup shortcuts(Popup p, Icons.App app) {
         List<ShortcutInfo> own = a.shortcuts(app);
-        for (ShortcutInfo x : own) s.row(String.valueOf(x.getShortLabel()), () -> a.startShortcut(x));
-        return own.isEmpty() ? s : s.divider();
+        for (ShortcutInfo x : own) p.row(Glyph.OPEN, a.shortcutIcon(x), String.valueOf(x.getShortLabel()), () -> a.startShortcut(x));
+        return own.isEmpty() ? p : p.divider();
     }
 
-    /** An app held in the drawer. */
-    void app(String key) {
+    /** An app held in the drawer, shown lit beside its card. */
+    void app(String key, View from) {
         Icons.App app = a.app(key);
         if (app == null) return;
-        show(shortcuts(open(null, 460).title(app.label), app)
-                .row("Add to home", () -> a.addToHome(app))
-                .row("App info", () -> a.info(app))
-                .row("Uninstall", () -> a.uninstall(app)));
+        show(shortcuts(pop(from, null), app)
+                .row(Glyph.ADD, "Add to home", () -> a.addToHome(app))
+                .row(Glyph.INFO, "App info", () -> a.info(app))
+                .row(Glyph.TRASH, "Uninstall", () -> a.uninstall(app)));
     }
 
     /** An app held inside a folder. */
     void folderApp(JSONObject folder, String key) {
         Icons.App app = a.app(key);
         if (app == null) return;
-        show(open(null, 460).title(app.label)
-                .row("Take out of folder", () -> {
+        show(pop(null, null)
+                .row(Glyph.OPEN, "Take out of folder", () -> {
                     a.store.leave(folder, key);
                     a.addToHome(app);
                 })
-                .row("App info", () -> a.info(app)));
+                .row(Glyph.INFO, "App info", () -> a.info(app)));
     }
 
     // ------------------------------------------------------------------ folders
@@ -112,7 +136,7 @@ final class Menus {
     void folder(JSONObject f) {
         List<Icons.App> members = a.members(f);
         if (members.isEmpty()) return;
-        Sheet s = open(null, 560).title(f.optString("name"));
+        Sheet s = open(null, 560).from(a.home.rect(f)).title(f.optString("name"));
         GridLayout grid = new GridLayout(a);
         grid.setColumnCount(3);
         grid.setPadding(m.px(10), m.px(4), m.px(10), m.px(6));
@@ -193,9 +217,21 @@ final class Menus {
         show(open(null, 540).title("Titanium Noir")
                 .row("Set up my widgets", a::beginSetup)
                 .row("Add a widget", this::widgets)
+                .row("Icon brightness", this::brightness)
                 .row("Make this my home app", a::becomeHome)
                 .row("Wallpaper", a::wallpaper)
                 .row("Redraw icons", a::redraw));
+    }
+
+    /** How bright the icons are: the first look, one in between, or the brightest. */
+    private void brightness() {
+        String[] names = {"Deep", "Balanced", "Bright"};
+        Sheet s = open(null, 540).title("Icon brightness");
+        for (int i = 0; i < names.length; i++) {
+            int level = i;
+            s.row(names[i] + (level == a.level() ? "  (now)" : ""), () -> a.level(level));
+        }
+        show(s);
     }
 
     void welcome() {

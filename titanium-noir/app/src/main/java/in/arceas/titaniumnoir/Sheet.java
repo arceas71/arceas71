@@ -1,5 +1,6 @@
 package in.arceas.titaniumnoir;
 
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Rect;
 import android.graphics.Typeface;
@@ -27,10 +28,13 @@ final class Sheet extends FrameLayout {
 
     private final Metrics m;
     private final Rect anchor;
+    /** Where the card grows out of and shrinks back into, such as the folder it shows. */
+    private Rect origin;
     private final Runnable closed;
     private final LinearLayout card;
     private LinearLayout list;
     private EditText field;
+    private ValueAnimator entry;
     private boolean placed, gone, high;
 
     /**
@@ -59,6 +63,12 @@ final class Sheet extends FrameLayout {
     }
 
     // ------------------------------------------------------------------ building
+
+    /** The card grows out of this spot and goes back into it, instead of rising from below. */
+    Sheet from(Rect where) {
+        origin = where;
+        return this;
+    }
 
     Sheet title(String s) {
         TextView t = text(s, 17, 0xFF8B9BAF);
@@ -225,7 +235,11 @@ final class Sheet extends FrameLayout {
         gone = true;
         if (field != null) getContext().getSystemService(InputMethodManager.class)
                 .hideSoftInputFromWindow(field.getWindowToken(), 0);
-        animate().alpha(0f).setDuration(100).withEndAction(() -> {
+        if (entry != null) entry.cancel();
+        card.animate().cancel();
+        card.animate().scaleX(origin != null ? .6f : .94f).scaleY(origin != null ? .6f : .94f)
+                .setDuration(130).setInterpolator(Motion.IN).start();
+        animate().alpha(0f).setDuration(130).withEndAction(() -> {
             ViewGroup p = (ViewGroup) getParent();
             if (p != null) p.removeView(this);
         }).start();
@@ -234,7 +248,7 @@ final class Sheet extends FrameLayout {
 
     @Override protected void onLayout(boolean changed, int l, int t, int r, int b) {
         super.onLayout(changed, l, t, r, b);
-        if (placed || card.getHeight() == 0) return;
+        if (placed || card.getHeight() == 0 || gone) return;
         placed = true;
         int w = getWidth(), h = getHeight(), cw = card.getWidth(), ch = card.getHeight(), edge = m.px(24);
         float x = (w - cw) / 2f, y = h - ch - m.px(150);
@@ -247,6 +261,19 @@ final class Sheet extends FrameLayout {
         }
         card.setTranslationX(x);
         card.setTranslationY(y);
+        if (origin != null) {
+            // Grows out of the folder or app it belongs to.
+            card.setPivotX(origin.centerX() - x);
+            card.setPivotY(origin.centerY() - y);
+            entry = Motion.pop(card, .3f, 380, 0, .74f);
+        } else {
+            // Rises a little and settles.
+            card.setPivotX(cw / 2f);
+            card.setPivotY(ch);
+            card.setTranslationY(y + m.px(34));
+            card.animate().translationY(y).setDuration(320).setInterpolator(Motion.OUT).start();
+            entry = Motion.pop(card, .92f, 320, 0, .74f);
+        }
     }
 
     // ------------------------------------------------------------------ small helpers

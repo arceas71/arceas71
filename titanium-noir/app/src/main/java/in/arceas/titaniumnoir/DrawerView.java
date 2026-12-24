@@ -12,6 +12,7 @@ import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.MotionEvent;
 import android.view.View;
+import android.view.ViewTreeObserver;
 import android.view.inputmethod.EditorInfo;
 import android.view.inputmethod.InputMethodManager;
 import android.widget.AbsListView;
@@ -43,6 +44,13 @@ final class DrawerView extends FrameLayout {
     private final TextView bubble;
     private final BaseAdapter adapter;
     private final List<Icons.App> all = new ArrayList<>(), shown = new ArrayList<>();
+    /** The parts that are not the grid: they come in first when the drawer opens. */
+    private final List<View> head = new ArrayList<>();
+    private final View strip;
+    private final Runnable settled = () -> revealing = false;
+    private ViewTreeObserver.OnPreDrawListener waiting;
+    /** True while the icons are still rising into place, so the grid leaves their positions alone. */
+    private boolean revealing;
     private int[] jump = new int[27];
 
     DrawerView(Context c, Metrics m, Listener listener) {
@@ -85,12 +93,14 @@ final class DrawerView extends FrameLayout {
         sp.leftMargin = m.px(40);
         sp.topMargin = top;
         addView(search, sp);
+        head.add(search);
 
         Glyph magnifier = new Glyph(c, Glyph.SEARCH, 0xFFB8C4D6);
         LayoutParams mp = new LayoutParams(m.px(40), m.px(40));
         mp.leftMargin = m.px(60);
         mp.topMargin = top + m.px(14);
         addView(magnifier, mp);
+        head.add(magnifier);
 
         Glyph gear = new Glyph(c, Glyph.GEAR, 0xFFD2DEED);
         gear.setPadding(m.px(14), m.px(14), m.px(14), m.px(14));
@@ -102,6 +112,7 @@ final class DrawerView extends FrameLayout {
         gp.leftMargin = m.px(620);
         gp.topMargin = top - m.px(4);
         addView(gear, gp);
+        head.add(gear);
 
         TextView title = new TextView(c);
         title.setText("All apps");
@@ -111,6 +122,7 @@ final class DrawerView extends FrameLayout {
         tp.leftMargin = m.px(46);
         tp.topMargin = top + m.px(120);
         addView(title, tp);
+        head.add(title);
 
         grid = new GridView(c);
         grid.setNumColumns(5);
@@ -132,6 +144,8 @@ final class DrawerView extends FrameLayout {
                 t.setLayoutParams(new AbsListView.LayoutParams(-1, m.px(166)));
                 Icons.App app = shown.get(i);
                 t.show(app, null, app.label, m.px(84), m.px(24), m.px(16), m.px(26));
+                // A tile that was recycled in the middle of the arrival would otherwise stay small and faint.
+                if (!revealing && (t.getAlpha() != 1f || t.getTranslationY() != 0f || t.getScaleX() != 1f)) Motion.calm(t);
                 return t;
             }
         };
@@ -171,7 +185,7 @@ final class DrawerView extends FrameLayout {
         LayoutParams bp = new LayoutParams(m.px(104), m.px(104), Gravity.CENTER);
         addView(bubble, bp);
 
-        Strip strip = new Strip(c);
+        strip = new Strip(c);
         LayoutParams stp = new LayoutParams(m.px(38), m.px(26 * 27), Gravity.END | Gravity.TOP);
         stp.topMargin = Math.round(m.h * .495f - m.px(13 * 27));
         addView(strip, stp);
@@ -188,10 +202,52 @@ final class DrawerView extends FrameLayout {
 
     /** Back to a clean search box and the top of the list. */
     void reset() {
+        stopReveal();
         search.setText("");
         search.clearFocus();
         grid.setSelection(0);
         hideKeyboard();
+    }
+
+    private void stopReveal() {
+        if (waiting != null) {
+            getViewTreeObserver().removeOnPreDrawListener(waiting);
+            waiting = null;
+        }
+        removeCallbacks(settled);
+        revealing = false;
+        for (View v : head) Motion.calm(v);
+        Motion.calm(strip);
+        for (int i = 0; i < grid.getChildCount(); i++) Motion.calm(grid.getChildAt(i));
+    }
+
+    /**
+     * The drawer has just started to open: the search box drops in and the icons rise into place, row by
+     * row from the top left. It waits for the first layout, so the icons it moves are the ones on screen.
+     */
+    void reveal() {
+        stopReveal();
+        revealing = true;
+        postDelayed(settled, 1200);
+        waiting = new ViewTreeObserver.OnPreDrawListener() {
+            @Override public boolean onPreDraw() {
+                getViewTreeObserver().removeOnPreDrawListener(this);
+                waiting = null;
+                play();
+                return true;
+            }
+        };
+        getViewTreeObserver().addOnPreDrawListener(waiting);
+    }
+
+    private void play() {
+        for (View v : head) Motion.rise(v, -m.px(26), .97f, 0, 380);
+        Motion.rise(strip, 0, 1f, 200, 360);
+        int columns = Math.max(1, grid.getNumColumns());
+        for (int i = 0; i < grid.getChildCount(); i++) {
+            int row = i / columns, column = i % columns;
+            Motion.rise(grid.getChildAt(i), m.px(54), .84f, 50 + row * 40L + column * 16L, 440);
+        }
     }
 
     private void hideKeyboard() {

@@ -25,6 +25,8 @@ public class UnitTests {
     public static void main(String[] args) throws Exception {
         System.setProperty("java.awt.headless", "true");
         icons(args.length > 0 ? new File(args[0]) : null);
+        brightness();
+        springs();
         grid();
         widgets();
         System.out.println(checks + " checks, " + failures + " failed");
@@ -73,6 +75,119 @@ public class UnitTests {
             pictures.mkdirs();
             ImageIO.write(sheet, "png", new File(pictures, "synthetic.png"));
         }
+    }
+
+    // ------------------------------------------------------------------ brightness
+
+    /** The three brightness levels: each one brighter than the one before, and none of them washed out. */
+    private static void brightness() {
+        String[] names = {"plate", "ring", "picture", "outline"};
+        int[][] art = {plate(), ring(), picture(), outline()};
+        for (int i = 0; i < art.length; i++) {
+            String n = names[i];
+            double[] level = new double[Render.LEVELS];
+            for (int l = 0; l < Render.LEVELS; l++) {
+                int[] out = Render.tile(S, art[i], null, l);
+                level[l] = mean(out)[0];
+                check((out[0] >>> 24) == 0, n + " at " + l + ": corner is see-through");
+                check((out[S / 2 * S + S / 2] >>> 24) == 255, n + " at " + l + ": middle is solid");
+                check(Arrays.equals(out, Render.tile(S, art[i], null, l)), n + " at " + l + ": same every time");
+                double[] c = mean(out);
+                check(c[3] >= c[1], n + " at " + l + ": still cool, blue at least as strong as red");
+            }
+            System.out.println("brightness " + n + ": deep " + (int) level[0] + ", balanced " + (int) level[1]
+                    + ", bright " + (int) level[2]);
+            check(level[0] < level[1] && level[1] < level[2], n + ": each level is brighter than the one before");
+            if (i != 2) check(level[Render.BRIGHT] >= level[Render.DEEP] * 1.15, n + ": the brightest is clearly brighter than the deepest");
+            check(level[Render.BRIGHT] < 140, n + ": the brightest is still dark luxury, not washed out (" + (int) level[2] + ")");
+            check(Arrays.equals(Render.tile(S, art[i], null), Render.tile(S, art[i], null, Render.STANDARD)),
+                    n + ": the standard level is the one used by default");
+            check(Arrays.equals(Render.tile(S, art[i], art[i], Render.BRIGHT), Render.tile(S, art[i], art[i], Render.BRIGHT)),
+                    n + ": the front layer is drawn the same every time");
+        }
+        check(Render.STANDARD == Render.BRIGHT, "icons are bright unless the user chooses otherwise");
+        // out-of-range levels must not crash a start: the stored choice could be anything
+        check(Render.tile(S, plate(), null, 7).length == S * S && Render.tile(S, plate(), null, -3).length == S * S,
+                "a level out of range still draws");
+    }
+
+    // ------------------------------------------------------------------ springs
+
+    private static void springs() {
+        check(Spring.settle(.7f, 0f) == 0f && Spring.settle(.7f, -1f) == 0f, "a spring starts at 0");
+        check(Spring.settle(.7f, 1f) == 1f && Spring.settle(.7f, 2f) == 1f, "a spring ends at 1");
+        float peak = 0, calm = 0;
+        for (int i = 0; i <= 1000; i++) {
+            peak = Math.max(peak, Spring.settle(.7f, i / 1000f));
+            calm = Math.max(calm, Spring.settle(.999f, i / 1000f));
+        }
+        check(peak > 1.01f && peak < 1.15f, "a damping of .7 overshoots a little (" + peak + ")");
+        check(calm < 1.002f, "a damping near 1 does not overshoot (" + calm + ")");
+        check(Math.abs(Spring.settle(.6f, .9f) - 1f) < .01f, "it is nearly at rest well before the end");
+
+        // the drawer: critically damped, never past either end, comes to rest quickly
+        Spring.Mass drawer = new Spring.Mass(380f, 1f);
+        drawer.x = 0;
+        drawer.v = 0;
+        drawer.target = 1;
+        float t = 0, top = 0;
+        boolean done = false;
+        while (!done && t < 3f) {
+            done = drawer.advance(1 / 60f);
+            t += 1 / 60f;
+            top = Math.max(top, drawer.x);
+        }
+        check(done && t < 1.2f, "the drawer comes to rest in " + t + " s");
+        check(top <= 1.0005f && drawer.x == 1f, "the drawer does not go past open (" + top + ")");
+
+        // a flick keeps its direction: carried by the speed it had, the weight is ahead of one let go from rest
+        Spring.Mass slow = new Spring.Mass(380f, 1f), fast = new Spring.Mass(380f, 1f);
+        slow.target = fast.target = 1;
+        fast.v = 3f;
+        slow.advance(1 / 30f);
+        fast.advance(1 / 30f);
+        check(fast.x > slow.x && fast.x > 0, "a flick goes on the way it was going");
+
+        // a page that is let go with speed swings a little past, then back
+        Spring.Mass page = new Spring.Mass(330f, .88f);
+        page.x = 0;
+        page.v = 8f;
+        page.target = 1;
+        float far = 0;
+        done = false;
+        t = 0;
+        while (!done && t < 3f) {
+            done = page.advance(1 / 60f);
+            t += 1 / 60f;
+            far = Math.max(far, page.x);
+        }
+        check(done && page.x == 1f, "a page comes to rest on its target");
+        check(far > 1f && far < 1.12f, "a fast flick swings a little past the page (" + far + ")");
+
+        // the press spring that lets go: lively, swings past 1 and settles
+        Spring.Mass press = new Spring.Mass(380f, .42f);
+        press.x = .9f;
+        press.target = 1;
+        float over = 0;
+        done = false;
+        t = 0;
+        while (!done && t < 3f) {
+            done = press.advance(1 / 60f);
+            t += 1 / 60f;
+            over = Math.max(over, press.x);
+        }
+        check(done && over > 1.001f && over < 1.08f && t < 1.5f, "a tile springs back with a little bounce (" + over + ", " + t + " s)");
+
+        // a slow frame must not make it unstable
+        Spring.Mass stiff = new Spring.Mass(900f, 1f);
+        stiff.x = 1;
+        stiff.target = .9f;
+        done = false;
+        for (int i = 0; i < 400 && !done; i++) {
+            done = stiff.advance(.05f);
+            check(!Float.isNaN(stiff.x) && Math.abs(stiff.x) < 2f, "stable on a slow frame");
+        }
+        check(done, "it settles even when frames are slow");
     }
 
     private static double[] mean(int[] px) {

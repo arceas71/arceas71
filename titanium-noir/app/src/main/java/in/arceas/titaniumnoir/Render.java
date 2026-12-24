@@ -10,7 +10,16 @@ public final class Render {
     private Render() {}
 
     /** Change this whenever the look changes, so icons saved on the phone are drawn again. */
-    public static final int VERSION = 5;
+    public static final int VERSION = 6;
+
+    /**
+     * How bright the tiles are: the first look, black and quiet (0), one in between (1), or lifted so
+     * the plates read as gunmetal and the logos as bright silver (2).
+     */
+    public static final int DEEP = 0, BALANCED = 1, BRIGHT = 2, LEVELS = 3;
+
+    /** What a tile looks like unless asked otherwise. */
+    public static final int STANDARD = BRIGHT;
 
     private static final float CORNER = .22f;
 
@@ -20,15 +29,54 @@ public final class Render {
      * @param front the icon's own foreground layer if it has one, s*s, else null
      */
     public static int[] tile(int s, int[] art, int[] front) {
+        return tile(s, art, front, STANDARD);
+    }
+
+    /** As above, at one of the brightness levels. */
+    public static int[] tile(int s, int[] art, int[] front, int level) {
+        Look look = LOOKS[Math.max(0, Math.min(LEVELS - 1, level))];
         float[][] c = new float[3][s * s];
         Logo logo = find(s, art, front);
-        if (logo == null) picture(s, art, c);
+        if (logo == null) picture(s, art, c, look);
         else {
-            obsidian(s, c);
-            emboss(s, logo, c);
+            obsidian(s, c, look);
+            emboss(s, logo, c, look);
         }
-        return finish(s, c);
+        return finish(s, c, look);
     }
+
+    // ------------------------------------------------------------------ the brightness levels
+
+    /** The numbers that set how bright a tile is. Level 0 is the look the tiles had from the start. */
+    private static final class Look {
+        static final int[] RAMP_DARK = {0xEEF4FD, 0xB7C5D9, 0x647A9C, 0xD6E2F2, 0x98A9C1, 0x586C8D};
+        static final int[] RAMP_LIGHT = {0xFAFCFF, 0xDCE6F4, 0xA6B8D4, 0xF0F5FC, 0xC2CFE2, 0x91A4C4};
+        static final int[] DUO_DARK = {0x05060D, 0x131B29, 0x34445F, 0x7688A5, 0xBCCADF, 0xEEF4FD};
+        static final int[] DUO_LIGHT = {0x131A26, 0x26324A, 0x4C5F82, 0x8A9DBA, 0xC8D5E8, 0xF6F9FF};
+
+        final int top, middle, bottom, rim;
+        final float sheen, base, facing, shadow, floor;
+        final int[] ramp = new int[6], duo = new int[6];
+
+        /** @param t 0 for the first look, 1 for the brightest */
+        Look(float t) {
+            top = mix(0x1D2531, 0x4A5B73, t);
+            middle = mix(0x0B1020, 0x27303E, t);
+            bottom = mix(0x05060D, 0x141A25, t);
+            rim = mix(0x222B3A, 0x3E4B5F, t);
+            sheen = 1f + .2f * t;
+            base = .52f + .22f * t;
+            facing = .77f + .09f * t;
+            floor = .16f * t;
+            shadow = .78f - .16f * t;
+            for (int i = 0; i < 6; i++) {
+                ramp[i] = mix(RAMP_DARK[i], RAMP_LIGHT[i], t);
+                duo[i] = mix(DUO_DARK[i], DUO_LIGHT[i], t);
+            }
+        }
+    }
+
+    private static final Look[] LOOKS = {new Look(0f), new Look(.5f), new Look(1f)};
 
     // ------------------------------------------------------------------ finding the logo
 
@@ -419,15 +467,14 @@ public final class Render {
 
     private static final int STEEL = 0x4E627B, TITANIUM = 0x8B9BAF, SILVER = 0xD2DEED;
 
-    private static void obsidian(int s, float[][] c) {
+    private static void obsidian(int s, float[][] c, Look look) {
         for (int y = 0; y < s; y++) {
             for (int x = 0; x < s; x++) {
                 int i = y * s + x;
                 float u = (x + .5f) / s, v = (y + .5f) / s, t = (u + v) / 2;
-                int top = 0x1D2531, middle = 0x0B1020, bottom = 0x05060D;
-                if (t < .45f) set(c, i, top, middle, t / .45f);
-                else set(c, i, middle, bottom, (t - .45f) / .55f);
-                reflections(s, c, i, u, v, 1f);
+                if (t < .45f) set(c, i, look.top, look.middle, t / .45f);
+                else set(c, i, look.middle, look.bottom, (t - .45f) / .55f);
+                reflections(s, c, i, u, v, look.sheen);
             }
         }
     }
@@ -451,9 +498,8 @@ public final class Render {
     // ------------------------------------------------------------------ the raised titanium logo
 
     private static final float[] RAMP_AT = {0f, .26f, .47f, .59f, .78f, 1f};
-    private static final int[] RAMP = {0xEEF4FD, 0xB7C5D9, 0x647A9C, 0xD6E2F2, 0x98A9C1, 0x586C8D};
 
-    private static void emboss(int s, Logo logo, float[][] c) {
+    private static void emboss(int s, Logo logo, float[][] c, Look look) {
         int l = s, t = s, r = -1, b = -1;
         for (int i = 0; i < logo.mask.length; i++) {
             if (logo.mask[i] <= .35f) continue;
@@ -491,12 +537,12 @@ public final class Render {
         }
         int lo = percentile(histogram, n, .012f), hi = percentile(histogram, n, .988f);
         boolean shaded = hi - lo > 44;
-        float floor = hi - lo > 90 ? .36f : .5f;
+        float floor = (hi - lo > 90 ? .36f : .5f) + look.floor;
         for (int i = 0; i < tone.length; i++)
             tone[i] = shaded ? floor + (1 - floor) * clamp((luma(colour[i]) - lo) / (float) (hi - lo)) : 1f;
         tone = blur(s, tone, 1, 1);
         boolean several = severalColours(mask, colour);
-        int[] detail = logo.detailed ? duotone(s, colour, mask) : null;
+        int[] detail = logo.detailed ? duotone(s, colour, mask, look) : null;
 
         // Where one colour meets another inside the logo, cut a fine groove.
         float[] groove = new float[s * s];
@@ -534,7 +580,7 @@ public final class Render {
         for (int y = 0; y < s; y++) {
             for (int x = 0; x < s; x++) {
                 if (x < dx || y < dy) continue;
-                float a = .78f * shadow[(y - dy) * s + x - dx];
+                float a = look.shadow * shadow[(y - dy) * s + x - dx];
                 for (int ch = 0; ch < 3; ch++) c[ch][y * s + x] *= 1 - a;
             }
         }
@@ -557,7 +603,7 @@ public final class Render {
 
                 float u = clamp((x - left) / (w * k)), v = clamp((y - topEdge) / (h * k));
                 float along = clamp((u + v) / 2 + .13f * (float) Math.sin(u * 3.14f) - .07f);
-                int base = ramp(RAMP_AT, RAMP, along);
+                int base = ramp(RAMP_AT, look.ramp, along);
                 // Logos of several colours get calmer metal, so their parts stay distinct.
                 if (several) base = mix(base, 0xC4D1E4, .6f);
                 float shade = tone[i];
@@ -567,7 +613,7 @@ public final class Render {
                 float shine = (float) Math.pow(Math.max(0, nx * hx + ny * hy + nz * hz), 30);
                 float flat = (float) Math.pow(hz, 30);
                 float bounce = (float) Math.pow(Math.max(0, nx * .62f + ny * .72f), 2);
-                float light = .52f + .77f * facing;
+                float light = look.base + look.facing * facing;
                 for (int ch = 0; ch < 3; ch++) {
                     int shift = 16 - 8 * ch;
                     float v2 = ((base >> shift) & 255) * light * shade
@@ -600,7 +646,7 @@ public final class Render {
     }
 
     /** The detail of a busy logo, recast in the picture palette. */
-    private static int[] duotone(int s, int[] colour, float[] mask) {
+    private static int[] duotone(int s, int[] colour, float[] mask, Look look) {
         float[] light = new float[s * s];
         for (int i = 0; i < light.length; i++) light[i] = luma(colour[i]);
         float[] local = blur(s, light, Math.max(2, s / 20), 2);
@@ -613,17 +659,16 @@ public final class Render {
         int lo = percentile(histogram, n, .03f), hi = percentile(histogram, n, .97f);
         int[] out = new int[s * s];
         for (int i = 0; i < out.length; i++)
-            out[i] = ramp(DUO_AT, DUO, .2f + .8f * clamp((light[i] - lo) / Math.max(40f, hi - lo)));
+            out[i] = ramp(DUO_AT, look.duo, .2f + .8f * clamp((light[i] - lo) / Math.max(40f, hi - lo)));
         return out;
     }
 
     // ------------------------------------------------------------------ pictures
 
     private static final float[] DUO_AT = {0f, .22f, .45f, .68f, .86f, 1f};
-    private static final int[] DUO = {0x05060D, 0x131B29, 0x34445F, 0x7688A5, 0xBCCADF, 0xEEF4FD};
 
     /** Game art and photos keep the whole picture, recast as a polished titanium relief. */
-    private static void picture(int s, int[] art, float[][] c) {
+    private static void picture(int s, int[] art, float[][] c, Look look) {
         float[] light = new float[s * s];
         for (int i = 0; i < light.length; i++) light[i] = luma(art[i]) * ((art[i] >>> 24) / 255f);
         float[] local = blur(s, light, Math.max(2, s / 18), 2);
@@ -640,21 +685,21 @@ public final class Render {
             for (int x = 0; x < s; x++) {
                 int i = y * s + x;
                 float v = (float) Math.pow(clamp((detail[i] - lo) / span), 1.18f);
-                int colour = ramp(DUO_AT, DUO, v);
+                int colour = ramp(DUO_AT, look.duo, v);
                 float gx = x > 0 && x < s - 1 ? soft[i + 1] - soft[i - 1] : 0;
                 float gy = y > 0 && y < s - 1 ? soft[i + s] - soft[i - s] : 0;
                 float relief = Math.max(-46, Math.min(58, (gx * .6f + gy * .8f) * .42f));
                 c[0][i] = clamp255(((colour >> 16) & 255) + relief * .9f);
                 c[1][i] = clamp255(((colour >> 8) & 255) + relief * .95f);
                 c[2][i] = clamp255((colour & 255) + relief * 1.05f);
-                reflections(s, c, i, (x + .5f) / s, (y + .5f) / s, .55f);
+                reflections(s, c, i, (x + .5f) / s, (y + .5f) / s, .55f * look.sheen);
             }
         }
     }
 
     // ------------------------------------------------------------------ rounded corners and rim
 
-    private static int[] finish(int s, float[][] c) {
+    private static int[] finish(int s, float[][] c, Look look) {
         int[] out = new int[s * s];
         float half = s / 2f, radius = s * CORNER, inner = half - radius;
         float rim = .9f + s * .011f;
@@ -676,8 +721,8 @@ public final class Render {
                     float toward = -(nx * .6f + ny * .8f);
                     int metal;
                     if (toward > 0) metal = mix(STEEL, SILVER, (float) Math.pow(toward, 1.4f));
-                    else if (toward > -.55f) metal = mix(STEEL, 0x222B3A, -toward / .55f);
-                    else metal = mix(0x222B3A, TITANIUM, (-toward - .55f) / .45f * .8f);
+                    else if (toward > -.55f) metal = mix(STEEL, look.rim, -toward / .55f);
+                    else metal = mix(look.rim, TITANIUM, (-toward - .55f) / .45f * .8f);
                     blend(c, i, metal, clamp(d + rim + .5f));
                 }
                 out[i] = Math.round(cover * 255) << 24 | Math.round(clamp255(c[0][i])) << 16

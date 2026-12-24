@@ -12,6 +12,24 @@ key() { adb shell input keyevent "$1"; sleep 1.2; }
 focus() { adb shell dumpsys window | grep -m1 mCurrentFocus; }
 launcher_log() { adb logcat -d -s TitaniumNoir:I; }
 
+# Takes pictures one after another, as fast as the emulator manages, to catch a move half way through.
+# out/frames.txt says when each one was taken.
+frames() { # name count
+  local i
+  for i in $(seq 1 "$2"); do
+    adb exec-out screencap -p > "out/$1_$i.png"
+    echo "$(date +%T.%N | cut -c1-12) $1_$i" >> out/frames.txt
+  done
+}
+
+# Everything on the phone moves $1 times slower (1 is normal). The launcher reads the speed when it starts.
+pace() {
+  local k
+  for k in window_animation_scale transition_animation_scale animator_duration_scale; do
+    adb shell settings put global $k "$1"
+  done
+}
+
 # The middle of the first thing on screen whose text or description starts with $1, as "x y".
 where() {
   local i
@@ -180,6 +198,12 @@ fi
 if at Calendar; then
   drag "$X" "$Y" "$(cx 2)" "$(cy 3)" 10_dragging
   shot 11_dropped
+  # An icon in the upper half of the screen gets its menu below it.
+  if at Calendar; then
+    hold_events "$X" "$Y"
+    shot 11b_menu_upper_half
+    key KEYCODE_BACK
+  fi
 fi
 if at Settings; then
   drag "$X" "$Y" "$(cx 2)" "$(cy 3)" 12_joining
@@ -373,6 +397,108 @@ adb shell cmd statusbar collapse
 sleep 1
 key KEYCODE_HOME
 shot 47_after_notifications
+
+# Icon brightness: Settings, Icon brightness, then a level. Every icon is drawn again at the new level.
+level_to() { # name
+  local before i
+  before=$(launcher_log | grep -c "icons ready")
+  swipe 580 "$(cy 0)" 580 "$(cy 0)" 1400
+  if ! at "Icon brightness"; then
+    say "settings did not open, trying once more"
+    key KEYCODE_HOME
+    swipe 580 "$(cy 0)" 580 "$(cy 0)" 1400
+  fi
+  tap "Icon brightness" || return 1
+  [ -n "$2" ] && shot "$2"
+  tap "$1" || return 1
+  for i in $(seq 1 60); do
+    [ "$(launcher_log | grep -c "icons ready")" -gt "$before" ] && break
+    sleep 1
+  done
+  sleep 2
+}
+key KEYCODE_HOME
+level_to Deep 50_brightness_sheet
+shot 51_level_deep
+level_to Balanced
+shot 52_level_balanced
+swipe 600 "$(cy 2)" 600 $((TOP / 2 + 120)) 250
+sleep 1
+shot 53_drawer_balanced
+key KEYCODE_HOME
+key KEYCODE_HOME
+launcher_log | grep "icon brightness" > out/brightness.txt
+
+# Slow motion: everything moves six times slower, so the pictures catch each move half way through.
+# The launcher is started again so that it reads the slower speed.
+pace 6
+restart_launcher
+say "slow motion: animator scale $(adb shell settings get global animator_duration_scale)"
+adb shell settings put secure long_press_timeout 1500
+if at Phone; then
+  # A finger resting on an icon presses it in; letting go (here, the touch is cancelled) springs it back.
+  adb shell input motionevent DOWN "$X" "$Y"
+  sleep 0.3
+  shot 60_press_in
+  adb shell input motionevent CANCEL "$X" "$Y"
+  frames 61_press_out 3
+  adb shell input motionevent UP "$X" "$Y"
+  sleep 3
+fi
+adb shell settings put secure long_press_timeout 400
+
+if at Chrome || at Phone; then
+  # Hold an icon at the bottom and let go: the menu grows out of it, above it.
+  adb shell input motionevent DOWN "$X" "$Y"
+  sleep 1.4
+  adb shell input motionevent UP "$X" "$Y"
+  frames 62_menu_opening 8
+  sleep 6
+  shot 63_menu_open
+  adb shell input keyevent KEYCODE_BACK
+  frames 64_menu_closing 4
+  sleep 5
+fi
+launcher_log | grep "menu card" > out/menu_card.txt
+
+# Pull the drawer up, and push it away again.
+adb shell input swipe 600 "$(cy 2)" 600 $((TOP / 2 + 120)) 250
+frames 65_drawer_opening 12
+sleep 8
+shot 66_drawer_open
+adb shell input swipe 600 400 600 1100 250
+frames 67_drawer_closing 8
+sleep 6
+
+# Turn the pages.
+adb shell input swipe 600 "$(cy 2)" 120 "$(cy 2)" 250
+frames 68_page_turning 8
+sleep 5
+adb shell input swipe 120 "$(cy 2)" 600 "$(cy 2)" 250
+sleep 5
+
+# Open a folder, then close it.
+if at Google; then
+  adb shell input tap "$X" "$Y"
+  frames 69_folder_opening 8
+  sleep 5
+  adb shell input keyevent KEYCODE_BACK
+  frames 70_folder_closing 4
+  sleep 5
+fi
+
+# Open an app from its icon: it should grow out of the icon. Then come back home.
+if at Phone; then
+  adb shell input tap "$X" "$Y"
+  frames 71_app_opening 8
+  sleep 6
+  adb shell input keyevent KEYCODE_HOME
+  frames 72_coming_home 8
+  sleep 6
+fi
+shot 73_slow_motion_end
+pace 1
+key KEYCODE_HOME
 
 # Kill the launcher and start it again the way Home does: the layout and the real widgets must come back as they were.
 restart_launcher

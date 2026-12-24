@@ -39,7 +39,9 @@ final class Dnd {
     private final int slop;
     private boolean active, moved, haveOrigin;
     private int source, w, h, flip;
-    private JSONObject item, folder;
+    private JSONObject item, folder, landed;
+    /** The view that was held, so its menu can open beside it. */
+    private View held;
     private String key;
     private float originX, originY;
 
@@ -105,6 +107,7 @@ final class Dnd {
     }
 
     private void start(View view, Bitmap picture, int pw, int ph) {
+        held = view;
         moved = false;
         haveOrigin = false;
         flip = 0;
@@ -130,6 +133,7 @@ final class Dnd {
             item = null;
             folder = null;
             key = null;
+            held = null;
             return;
         }
         view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
@@ -267,7 +271,7 @@ final class Dnd {
 
     private void menu() {
         if (source == HOME) a.itemMenu(item);
-        else if (source == DRAWER) a.appMenu(key);
+        else if (source == DRAWER) a.appMenu(key, held);
         else a.folderAppMenu(folder, key);
     }
 
@@ -278,12 +282,14 @@ final class Dnd {
             Store.set(item, "x", t.x);
             Store.set(item, "y", t.y);
             s.save();
+            landed = item;
             return;
         }
         if (source == FOLDER) s.leave(folder, key);
         JSONObject o = Store.item("app", t.page, t.x, t.y, 1, 1);
         Store.set(o, "key", key);
         s.add(o);
+        landed = o;
     }
 
     private void join(Target t) {
@@ -307,6 +313,7 @@ final class Dnd {
         if (source == HOME) s.remove(item);
         else if (source == FOLDER) s.leave(folder, moving);
         s.save();
+        landed = over;
     }
 
     private void remove() {
@@ -325,11 +332,15 @@ final class Dnd {
         a.home.hint(null, Home.NONE);
         a.home.zone(false, false);
         a.home.lift(null);
-        a.home.rebuild();
+        // Nothing changed when the item was only held, so its view stays: the menu opens beside it.
+        if (moved) a.home.rebuild();
+        if (landed != null) a.home.pop(landed);
+        landed = null;
         Log.i(TAG, "drag ended" + (moved ? "" : ", opening the menu"));
         if (!moved && a.root.hasWindowFocus()) menu();
         item = null;
         folder = null;
         key = null;
+        held = null;
     }
 }

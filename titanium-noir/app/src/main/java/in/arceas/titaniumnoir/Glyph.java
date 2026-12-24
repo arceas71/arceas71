@@ -3,13 +3,18 @@ package in.arceas.titaniumnoir;
 import android.content.Context;
 import android.graphics.Canvas;
 import android.graphics.Paint;
+import android.graphics.Path;
+import android.graphics.RectF;
 import android.view.View;
 
 /** A few small line pictures, drawn in code so they stay sharp at any size. */
 final class Glyph extends View {
-    static final int SEARCH = 0, GEAR = 1, CROSS = 2, PLUS = 3, MINUS = 4;
+    static final int SEARCH = 0, GEAR = 1, CROSS = 2, PLUS = 3, MINUS = 4,
+            INFO = 5, TRASH = 6, REMOVE = 7, ADD = 8, EDIT = 9, RESIZE = 10, WIDGET = 11, OPEN = 12;
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Path path = new Path();
+    private final RectF box = new RectF();
     private final int kind;
 
     Glyph(Context c, int kind, int colour) {
@@ -18,6 +23,7 @@ final class Glyph extends View {
         paint.setColor(colour);
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeCap(Paint.Cap.ROUND);
+        paint.setStrokeJoin(Paint.Join.ROUND);
     }
 
     void colour(int colour) {
@@ -52,6 +58,83 @@ final class Glyph extends View {
             case PLUS:
                 c.drawLine(x - s * .26f, y, x + s * .26f, y, paint);
                 c.drawLine(x, y - s * .26f, x, y + s * .26f, paint);
+                break;
+            case INFO:
+                paint.setStrokeWidth(s * .08f);
+                c.drawCircle(x, y, s * .4f, paint);
+                c.drawLine(x, y - s * .02f, x, y + s * .17f, paint);
+                paint.setStyle(Paint.Style.FILL);
+                c.drawCircle(x, y - s * .17f, s * .05f, paint);
+                paint.setStyle(Paint.Style.STROKE);
+                break;
+            case TRASH:
+                paint.setStrokeWidth(s * .08f);
+                c.drawLine(x - s * .36f, y - s * .22f, x + s * .36f, y - s * .22f, paint);
+                path.reset();
+                path.moveTo(x - s * .12f, y - s * .22f);
+                path.lineTo(x - s * .12f, y - s * .36f);
+                path.lineTo(x + s * .12f, y - s * .36f);
+                path.lineTo(x + s * .12f, y - s * .22f);
+                c.drawPath(path, paint);
+                path.reset();
+                path.moveTo(x - s * .25f, y - s * .12f);
+                path.lineTo(x - s * .21f, y + s * .37f);
+                path.lineTo(x + s * .21f, y + s * .37f);
+                path.lineTo(x + s * .25f, y - s * .12f);
+                c.drawPath(path, paint);
+                c.drawLine(x - s * .08f, y - s * .02f, x - s * .08f, y + s * .24f, paint);
+                c.drawLine(x + s * .08f, y - s * .02f, x + s * .08f, y + s * .24f, paint);
+                break;
+            case REMOVE:
+                paint.setStrokeWidth(s * .08f);
+                c.drawCircle(x, y, s * .4f, paint);
+                c.drawLine(x - s * .17f, y, x + s * .17f, y, paint);
+                break;
+            case ADD:
+                paint.setStrokeWidth(s * .08f);
+                c.drawCircle(x, y, s * .4f, paint);
+                c.drawLine(x - s * .17f, y, x + s * .17f, y, paint);
+                c.drawLine(x, y - s * .17f, x, y + s * .17f, paint);
+                break;
+            case EDIT:
+                paint.setStrokeWidth(s * .08f);
+                c.save();
+                c.rotate(45, x, y);
+                box.set(x - s * .1f, y - s * .38f, x + s * .1f, y + s * .18f);
+                c.drawRoundRect(box, s * .03f, s * .03f, paint);
+                path.reset();
+                path.moveTo(x - s * .1f, y + s * .18f);
+                path.lineTo(x, y + s * .38f);
+                path.lineTo(x + s * .1f, y + s * .18f);
+                c.drawPath(path, paint);
+                c.drawLine(x - s * .1f, y - s * .2f, x + s * .1f, y - s * .2f, paint);
+                c.restore();
+                break;
+            case RESIZE: {
+                paint.setStrokeWidth(s * .08f);
+                float k = s * .34f, a = s * .2f;
+                c.drawLine(x + k, y - k, x + k, y - k + a, paint);
+                c.drawLine(x + k, y - k, x + k - a, y - k, paint);
+                c.drawLine(x - k, y + k, x - k, y + k - a, paint);
+                c.drawLine(x - k, y + k, x - k + a, y + k, paint);
+                c.drawLine(x - k + s * .06f, y + k - s * .06f, x + k - s * .06f, y - k + s * .06f, paint);
+                break;
+            }
+            case WIDGET: {
+                paint.setStrokeWidth(s * .08f);
+                float side = s * .3f, gap = s * .06f;
+                for (int i = 0; i < 4; i++) {
+                    float left = x - gap / 2 - side + (i % 2) * (side + gap), top = y - gap / 2 - side + (i / 2) * (side + gap);
+                    box.set(left, top, left + side, top + side);
+                    c.drawRoundRect(box, s * .06f, s * .06f, paint);
+                }
+                break;
+            }
+            case OPEN:
+                paint.setStrokeWidth(s * .08f);
+                c.drawLine(x - s * .28f, y + s * .28f, x + s * .28f, y - s * .28f, paint);
+                c.drawLine(x + s * .28f, y - s * .28f, x + s * .28f, y - s * .02f, paint);
+                c.drawLine(x + s * .28f, y - s * .28f, x + s * .02f, y - s * .28f, paint);
                 break;
             default:
                 c.drawLine(x - s * .26f, y, x + s * .26f, y, paint);

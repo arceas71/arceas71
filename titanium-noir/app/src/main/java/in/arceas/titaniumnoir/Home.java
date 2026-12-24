@@ -1,12 +1,15 @@
 package in.arceas.titaniumnoir;
 
 import android.animation.ValueAnimator;
+import android.app.WallpaperManager;
 import android.graphics.Canvas;
 import android.graphics.Paint;
 import android.graphics.Rect;
 import android.graphics.RectF;
 import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
+import android.content.Context;
+import android.os.IBinder;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
@@ -29,18 +32,28 @@ final class Home extends FrameLayout {
     private final FrameLayout[] pages = new FrameLayout[Metrics.PAGES];
     private final Dots dots;
     private final Hint hint;
+    private final Motion.Chase glide;
+    private final WallpaperManager wallpapers;
     private float position;
-    private ValueAnimator slide;
     private JSONObject lifted;
+
+    /** A page of the home screen. Fading one does not need a see-through copy of everything on it. */
+    private static final class Page extends FrameLayout {
+        Page(Context c) { super(c); }
+
+        @Override public boolean hasOverlappingRendering() { return false; }
+    }
 
     Home(MainActivity a, Metrics m) {
         super(a);
         this.a = a;
         this.m = m;
+        glide = new Motion.Chase(a);
+        wallpapers = WallpaperManager.getInstance(a);
         strip = new FrameLayout(a);
         addView(strip, new LayoutParams(m.w * Metrics.PAGES, -1));
         for (int i = 0; i < pages.length; i++) {
-            pages[i] = new FrameLayout(a);
+            pages[i] = new Page(a);
             LayoutParams lp = new LayoutParams(m.w, -1);
             lp.leftMargin = i * m.w;
             strip.addView(pages[i], lp);
@@ -61,31 +74,93 @@ final class Home extends FrameLayout {
 
     int page() { return Math.round(Math.max(0, Math.min(Metrics.PAGES - 1, position))); }
 
+    /** Slides the pages to p. The page that leaves shrinks and fades a little, the one that arrives grows in. */
     void position(float p) {
         position = p;
         strip.setTranslationX(-p * m.w);
         dots.position(Math.max(0, Math.min(Metrics.PAGES - 1, p)));
+        for (int i = 0; i < pages.length; i++) {
+            float d = Math.min(1f, Math.abs(i - p));
+            float k = 1f - .09f * d;
+            pages[i].setScaleX(k);
+            pages[i].setScaleY(k);
+            pages[i].setAlpha(1f - .55f * d);
+        }
+        slideWallpaper(p);
     }
 
-    void goTo(int target, boolean animate) {
+    /** The wallpaper drifts a little with the pages, as it does on the stock home screen. */
+    private void slideWallpaper(float p) {
+        IBinder window = getWindowToken();
+        if (window == null) return;
+        try {
+            wallpapers.setWallpaperOffsets(window, Math.max(0f, Math.min(1f, p / (Metrics.PAGES - 1))), .5f);
+        } catch (RuntimeException ignored) {
+            // a wallpaper that cannot move is fine
+        }
+    }
+
+    @Override protected void onAttachedToWindow() {
+        super.onAttachedToWindow();
+        try {
+            wallpapers.setWallpaperOffsetSteps(1f / (Metrics.PAGES - 1), 1f);
+        } catch (RuntimeException ignored) {
+            // see slideWallpaper
+        }
+        slideWallpaper(position);
+    }
+
+    void goTo(int target, boolean animate) { goTo(target, animate, 0f); }
+
+    /** @param velocity how fast the pages were moving, in pages a second, so a flick carries on into the move */
+    void goTo(int target, boolean animate, float velocity) {
         stop();
         target = Math.max(0, Math.min(Metrics.PAGES - 1, target));
         if (!animate || target == position) {
             position(target);
             return;
         }
-        slide = ValueAnimator.ofFloat(position, target);
-        slide.setDuration(200 + (long) (140 * Math.abs(target - position)));
-        slide.setInterpolator(new DecelerateInterpolator(1.4f));
-        slide.addUpdateListener(v -> position((Float) v.getAnimatedValue()));
-        slide.start();
+        if ((target - position) * velocity < 0) velocity = 0; // a speed that disagrees with the move is not trusted
+        glide.start(position, target, Math.max(-8f, Math.min(8f, velocity)), 330f, .88f, this::position, null);
     }
 
+    /** Brings any move to a halt and puts everything at rest where it is. */
     void stop() {
-        if (slide != null) {
-            slide.cancel();
-            slide = null;
+        glide.stop();
+        for (FrameLayout p : pages) p.animate().cancel();
+        dock.animate().cancel();
+        dock.setTranslationY(0f);
+        dock.setAlpha(1f);
+        position(position);
+    }
+
+    /** Plays when the home screen comes back after an app: the icons settle in from slightly large. */
+    void enter() {
+        View page = pages[page()];
+        page.animate().cancel();
+        dock.animate().cancel();
+        page.setScaleX(1.06f);
+        page.setScaleY(1.06f);
+        page.setAlpha(.4f);
+        page.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(300).setInterpolator(Motion.OUT).start();
+        dock.setTranslationY(m.px(40));
+        dock.setAlpha(.4f);
+        dock.animate().translationY(0f).alpha(1f).setStartDelay(30).setDuration(320).setInterpolator(Motion.OUT).start();
+    }
+
+    /** An item that was just put down or added settles in with a little bounce. */
+    void pop(JSONObject o) { pop(o, 0); }
+
+    /** @param delay how long to wait first, for when something else is still moving out of the way */
+    void pop(JSONObject o, long delay) {
+        View v = viewOf(o);
+        if (v == null) return;
+        if (v instanceof Tile) {
+            boolean docked = o.optInt("p") == Metrics.DOCK;
+            v.setPivotX(m.cellW / 2f);
+            v.setPivotY(docked ? m.icon / 2f : m.iconTop + m.icon / 2f);
         }
+        Motion.pop(v, .55f, 460, delay, .6f);
     }
 
     /** True if (x, y), in screen coordinates, is on a widget of the page showing. */
@@ -265,6 +340,8 @@ final class Home extends FrameLayout {
 
     /** The item being dragged is hidden where it was, so it looks picked up. */
     void lift(JSONObject o) {
+        View before = lifted == null ? null : viewOf(lifted);
+        if (before != null) before.setVisibility(VISIBLE);
         lifted = o;
         View v = o == null ? null : viewOf(o);
         if (v != null) v.setVisibility(INVISIBLE);
@@ -285,6 +362,9 @@ final class Home extends FrameLayout {
         private RectF target;
         private int mode;
         private boolean zone, hot;
+        /** How far the Remove button has come down: 0 hidden, 1 in place. */
+        private float shown;
+        private ValueAnimator coming;
 
         Hint() {
             super(a);
@@ -303,9 +383,25 @@ final class Home extends FrameLayout {
         }
 
         void zone(boolean show, boolean hot) {
-            this.zone = show;
+            boolean was = zone;
+            zone = show;
             this.hot = hot;
+            if (show != was) {
+                if (coming != null) coming.cancel();
+                coming = ValueAnimator.ofFloat(shown, show ? 1f : 0f);
+                coming.setDuration(show ? 300 : 170);
+                coming.setInterpolator(show ? Motion.spring(.7f) : Motion.IN);
+                coming.addUpdateListener(v -> {
+                    shown = (Float) v.getAnimatedValue();
+                    invalidate();
+                });
+                coming.start();
+            }
             invalidate();
+        }
+
+        private int fade(int colour, float k) {
+            return Math.round((colour >>> 24) * Math.max(0f, Math.min(1f, k))) << 24 | (colour & 0xFFFFFF);
         }
 
         Rect area() {
@@ -321,19 +417,23 @@ final class Home extends FrameLayout {
                 c.drawRoundRect(target, r, r, fill);
                 c.drawRoundRect(target, r, r, line);
             }
-            if (zone) {
+            if (shown > .01f) {
                 Rect z = area();
-                float r = z.height() / 2f;
-                fill.setColor(hot ? 0xF03A4558 : 0xD01B232E);
-                line.setColor(hot ? 0xFFD2DEED : 0x884E627B);
+                float r = z.height() / 2f, fade = shown * 1.8f;
+                c.save();
+                c.translate(0, -(1 - shown) * (z.bottom + m.px(10)));
+                fill.setColor(fade(hot ? 0xF03A4558 : 0xD01B232E, fade));
+                line.setColor(fade(hot ? 0xFFD2DEED : 0x884E627B, fade));
                 RectF box = new RectF(z);
                 c.drawRoundRect(box, r, r, fill);
                 c.drawRoundRect(box, r, r, line);
                 float cx = z.left + m.px(58), cy = z.centerY(), k = m.px(9);
-                line.setColor(0xFFEEF3FA);
+                line.setColor(fade(0xFFEEF3FA, fade));
                 c.drawLine(cx - k, cy - k, cx + k, cy + k, line);
                 c.drawLine(cx - k, cy + k, cx + k, cy - k, line);
+                words.setAlpha(Math.round(255 * Math.max(0f, Math.min(1f, fade))));
                 c.drawText("Remove", z.centerX() + m.px(22), cy + m.px(7), words);
+                c.restore();
             }
         }
     }

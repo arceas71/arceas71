@@ -39,7 +39,7 @@ jobs:
         run: |
           src=titanium-noir/app/src/main/java/in/arceas/titaniumnoir
           mkdir -p /tmp/t
-          javac -d /tmp/t $src/Render.java $src/Metrics.java $src/Pick.java titanium-noir/test/UnitTests.java
+          javac -d /tmp/t $src/Render.java $src/Metrics.java $src/Pick.java $src/Spring.java titanium-noir/test/UnitTests.java
           java -cp /tmp/t in.arceas.titaniumnoir.UnitTests | tee out/unit.txt
 
       - name: Build
@@ -96,5 +96,5 @@ jobs:
         env: { GH_TOKEN: '${{ github.token }}' }
         run: |
           gh release create "titanium-noir-$GITHUB_RUN_NUMBER" TitaniumNoir.apk --target "$GITHUB_SHA" \
-            --title "Titanium Noir 0.7.1" --prerelease \
-            --notes "A full launcher: home screen, widgets, folders, drag and drop, A to Z drawer, with the titanium icons. 0.7: the home screen shows at once when it starts, icons are drawn faster, new and updated apps get a green dot, swipe down opens the notifications, and a long press shows an app's own shortcuts. 0.7.1: a long press that ends just as it registers still opens the menu. Debug-signed with one fixed key, so it installs over 0.6 and later builds install over it."
+            --title "Titanium Noir 0.8" --prerelease \
+            --notes "A full launcher: home screen, widgets, folders, drag and drop, A to Z drawer, with the titanium icons. 0.7: the home screen shows at once when it starts, icons are drawn faster, new and updated apps get a green dot, swipe down opens the notifications, and a long press shows an app's own shortcuts. 0.7.1: a long press that ends just as it registers still opens the menu. 0.8: brighter icons (Settings, Icon brightness: Deep, Balanced or Bright), the hold menu opens beside the icon like the Realme one, and smooth motion: pages, drawer, folders, apps opening, presses and drops. Debug-signed with one fixed key, so it installs over 0.6 and later builds install over it."

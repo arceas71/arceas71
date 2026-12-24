@@ -20,6 +20,9 @@ final class Tile extends View {
     private final Paint dot = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final TextPaint words = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final RectF box = new RectF();
+    private final Motion.Chase springy;
+    /** How small the tile is while a finger is on it, and where that is headed. */
+    private float pressed = 1f, goal = 1f;
     private Icons.App app;
     private List<Icons.App> folder;
     private String label;
@@ -27,6 +30,7 @@ final class Tile extends View {
 
     Tile(Context c) {
         super(c);
+        springy = new Motion.Chase(c);
         words.setColor(0xFFFFFFFF);
         words.setTextAlign(Paint.Align.CENTER);
         words.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
@@ -73,12 +77,21 @@ final class Tile extends View {
         return new RectF(x, top, x + size, top + size);
     }
 
-    @Override protected void onDraw(Canvas c) {
+    /** The whole tile, icon and name, as it looks at rest. */
+    Bitmap picture() {
+        Bitmap b = Bitmap.createBitmap(Math.max(1, getWidth()), Math.max(1, getHeight()), Bitmap.Config.ARGB_8888);
+        paintAll(new Canvas(b), 1f);
+        return b;
+    }
+
+    @Override protected void onDraw(Canvas c) { paintAll(c, pressed); }
+
+    private void paintAll(Canvas c, float scale) {
         float x = (getWidth() - size) / 2;
-        boolean down = isPressed();
-        if (down) {
+        boolean shrunk = scale != 1f;
+        if (shrunk) {
             c.save();
-            c.scale(.92f, .92f, getWidth() / 2f, top + size / 2);
+            c.scale(scale, scale, getWidth() / 2f, top + size / 2);
         }
         box.set(x, top, x + size, top + size);
         body(c);
@@ -93,7 +106,7 @@ final class Tile extends View {
                 c.drawCircle(left - space + r, baseline - words.getTextSize() * .32f, r, dot);
             }
         }
-        if (down) c.restore();
+        if (shrunk) c.restore();
     }
 
     private void body(Canvas c) {
@@ -132,8 +145,24 @@ final class Tile extends View {
         }
     }
 
+    /** Presses in quickly under a finger and springs back, with a little overshoot, when it lets go. */
     @Override protected void drawableStateChanged() {
         super.drawableStateChanged();
+        boolean down = isPressed();
+        float target = down ? .9f : 1f;
+        if (target != goal) {
+            goal = target;
+            springy.start(pressed, target, 0f, down ? 900f : 380f, down ? 1f : .42f, v -> {
+                pressed = v;
+                invalidate();
+            }, null);
+        }
         invalidate();
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        springy.stop();
+        pressed = goal = 1f;
+        super.onDetachedFromWindow();
     }
 }

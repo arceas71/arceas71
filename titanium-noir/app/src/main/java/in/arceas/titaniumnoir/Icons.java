@@ -3,6 +3,7 @@ package in.arceas.titaniumnoir;
 import android.content.ComponentName;
 import android.content.Context;
 import android.content.Intent;
+import android.content.SharedPreferences;
 import android.content.pm.ApplicationInfo;
 import android.content.pm.PackageManager;
 import android.content.pm.ResolveInfo;
@@ -46,6 +47,9 @@ final class Icons {
     private final PackageManager packages;
     private final String self;
     private final File folder, remembered;
+    private final SharedPreferences prefs;
+    /** How bright the icons are drawn, one of Render.DEEP, BALANCED and BRIGHT. */
+    private volatile int level;
 
     Icons(Context c) {
         packages = c.getPackageManager();
@@ -53,6 +57,16 @@ final class Icons {
         folder = new File(c.getCacheDir(), "icons");
         folder.mkdirs();
         remembered = new File(c.getFilesDir(), "apps.json");
+        prefs = c.getSharedPreferences("home", Context.MODE_PRIVATE);
+        level = Math.max(0, Math.min(Render.LEVELS - 1, prefs.getInt("level", Render.STANDARD)));
+    }
+
+    int level() { return level; }
+
+    /** Chooses the brightness for icons drawn from now on, and keeps the choice. */
+    void level(int to) {
+        level = Math.max(0, Math.min(Render.LEVELS - 1, to));
+        prefs.edit().putInt("level", level).apply();
     }
 
     /** Keeps the list of apps, so the next start can show the home screen before the system has been asked. */
@@ -128,8 +142,10 @@ final class Icons {
     }
 
     /** Reads the icon saved earlier, if there is one. Quick, so it may be done while the screen is being built. */
-    boolean load(App a) {
-        File file = file(a);
+    boolean load(App a) { return load(a, level); }
+
+    private boolean load(App a, int at) {
+        File file = file(a, at);
         if (!file.exists()) return false;
         Bitmap saved = BitmapFactory.decodeFile(file.getPath());
         if (saved == null) return false;
@@ -139,12 +155,14 @@ final class Icons {
 
     /** Gives the app its icon: the saved one, or a new one drawn from the app's own. */
     void draw(App a) {
-        if (load(a)) return;
+        int at = level; // the brightness may be changed while this is being drawn: finish at the one it began with
+        if (load(a, at)) return;
         try {
             Drawable own = a.info != null ? a.info.loadIcon(packages) : packages.getActivityIcon(a.name);
-            Bitmap made = make(own);
+            Bitmap made = make(own, at);
+            if (at != level) return; // chosen again meanwhile, and this one is no longer wanted
             a.icon = made;
-            try (FileOutputStream out = new FileOutputStream(file(a))) {
+            try (FileOutputStream out = new FileOutputStream(file(a, at))) {
                 made.compress(Bitmap.CompressFormat.PNG, 100, out);
             }
         } catch (IOException | PackageManager.NameNotFoundException | RuntimeException failed) {
@@ -161,17 +179,17 @@ final class Icons {
     /** Forgets saved icons that no installed app uses any more. */
     void prune(List<App> current) {
         Set<String> wanted = new HashSet<>();
-        for (App a : current) wanted.add(file(a).getName());
+        for (App a : current) wanted.add(file(a, level).getName());
         File[] files = folder.listFiles();
         if (files == null) return;
         for (File f : files) if (!wanted.contains(f.getName())) f.delete();
     }
 
-    private File file(App a) {
-        return new File(folder, Integer.toHexString(a.key.hashCode()) + "-" + a.updated + "-" + Render.VERSION + ".png");
+    private File file(App a, int at) {
+        return new File(folder, Integer.toHexString(a.key.hashCode()) + "-" + a.updated + "-" + Render.VERSION + "-" + at + ".png");
     }
 
-    private static Bitmap make(Drawable icon) {
+    private static Bitmap make(Drawable icon, int level) {
         int[] art, front = null;
         if (icon instanceof AdaptiveIconDrawable) {
             AdaptiveIconDrawable layers = (AdaptiveIconDrawable) icon;
@@ -180,7 +198,7 @@ final class Icons {
         } else {
             art = pixels(1f, icon);
         }
-        return Bitmap.createBitmap(Render.tile(SIZE, art, front), SIZE, SIZE, Bitmap.Config.ARGB_8888);
+        return Bitmap.createBitmap(Render.tile(SIZE, art, front, level), SIZE, SIZE, Bitmap.Config.ARGB_8888);
     }
 
     /** Draws layers over each other. Two-layer icons only show their middle two thirds, hence 1.5. */
