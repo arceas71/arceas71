@@ -478,14 +478,14 @@ adb shell input swipe 120 "$(cy 2)" 600 "$(cy 2)" 250
 sleep 5
 
 # Open a folder, then close it.
-if at Google; then
-  adb shell input tap "$X" "$Y"
-  frames 69_folder_opening 8
-  sleep 5
-  adb shell input keyevent KEYCODE_BACK
-  frames 70_folder_closing 4
-  sleep 5
-fi
+# (The Google folder is where the layout put it, bottom left. It is found by place, because by now the real
+# Google search widget has the same name.)
+adb shell input tap "$(cx 0)" "$(cy 5)"
+frames 69_folder_opening 8
+sleep 5
+adb shell input keyevent KEYCODE_BACK
+frames 70_folder_closing 4
+sleep 5
 
 # Open an app from its icon: it should grow out of the icon. Then come back home.
 if at Phone; then

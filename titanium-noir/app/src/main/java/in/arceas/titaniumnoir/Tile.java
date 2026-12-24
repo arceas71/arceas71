@@ -1,5 +1,6 @@
 package in.arceas.titaniumnoir;
 
+import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
@@ -23,6 +24,10 @@ final class Tile extends View {
     private final Motion.Chase springy;
     /** How small the tile is while a finger is on it, and where that is headed. */
     private float pressed = 1f, goal = 1f;
+    /** An icon that was still being drawn when the tile was made fades and settles in once it is ready. */
+    private boolean ready = true;
+    private float arrive = 1f;
+    private ValueAnimator arriving;
     private Icons.App app;
     private List<Icons.App> folder;
     private String label;
@@ -43,6 +48,11 @@ final class Tile extends View {
      * @param gap  distance from the bottom of the icon to the baseline of the name
      */
     void show(Icons.App app, List<Icons.App> folder, String label, float size, float top, float text, float gap) {
+        if (this.app != app) { // a tile handed to another app starts again; the same app drawn later is what arrives
+            if (arriving != null) arriving.cancel();
+            arrive = 1f;
+            ready = app == null || app.icon != null;
+        }
         this.app = app;
         this.folder = folder;
         this.label = text > 0 ? label : null;
@@ -94,7 +104,18 @@ final class Tile extends View {
             c.scale(scale, scale, getWidth() / 2f, top + size / 2);
         }
         box.set(x, top, x + size, top + size);
-        body(c);
+        if (!ready && app != null && app.icon != null) arrival();
+        if (arrive != 1f && folder == null) {
+            float k = .78f + .22f * arrive;
+            c.save();
+            c.scale(k, k, box.centerX(), box.centerY());
+            paint.setAlpha(Math.round(255 * Math.min(1f, arrive * 1.6f)));
+            body(c);
+            paint.setAlpha(255);
+            c.restore();
+        } else {
+            body(c);
+        }
         if (label != null) {
             boolean isNew = app != null && app.fresh;
             float r = words.getTextSize() * .27f, space = isNew ? 2 * r + words.getTextSize() * .4f : 0;
@@ -107,6 +128,21 @@ final class Tile extends View {
             }
         }
         if (shrunk) c.restore();
+    }
+
+    /** The icon has just been drawn: it grows in from a little smaller, fading up, with a small settle. */
+    private void arrival() {
+        ready = true;
+        if (!isAttachedToWindow() || Motion.speed(getContext()) <= 0f) return;
+        arrive = 0f;
+        arriving = ValueAnimator.ofFloat(0f, 1f);
+        arriving.setDuration(420);
+        arriving.setInterpolator(Motion.spring(.7f));
+        arriving.addUpdateListener(v -> {
+            arrive = (Float) v.getAnimatedValue();
+            invalidate();
+        });
+        arriving.start();
     }
 
     private void body(Canvas c) {
@@ -162,6 +198,8 @@ final class Tile extends View {
 
     @Override protected void onDetachedFromWindow() {
         springy.stop();
+        if (arriving != null) arriving.cancel();
+        arrive = 1f;
         pressed = goal = 1f;
         super.onDetachedFromWindow();
     }

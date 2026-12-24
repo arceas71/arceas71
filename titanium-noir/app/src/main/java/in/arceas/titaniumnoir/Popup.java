@@ -58,7 +58,7 @@ final class Popup extends FrameLayout {
         card = new LinearLayout(c);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setClickable(true);
-        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xF5283241, 0xF50C111B});
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFC283241, 0xFC0C111B});
         g.setCornerRadius(m.px(30));
         g.setStroke(Math.max(1, m.px(1.5f)), 0x704E627B);
         card.setBackground(g);
@@ -92,6 +92,7 @@ final class Popup extends FrameLayout {
         t.setTextColor(0xFFEEF3FA);
         t.setSingleLine();
         t.setEllipsize(TextUtils.TruncateAt.END);
+        t.setMaxWidth(m.px(330)); // a long name is cut short, it does not stretch the card
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-2, -2);
         tp.leftMargin = m.px(18);
         r.addView(t, tp);
@@ -111,7 +112,14 @@ final class Popup extends FrameLayout {
 
     /** A thin line between two groups of choices. */
     Popup divider() {
-        View v = new View(getContext());
+        // A plain View asked to be "as wide as the card" takes all the room there is, and the card, which
+        // is meant to be as wide as its words, grows to the width of the screen. This one asks for no width.
+        View v = new View(getContext()) {
+            @Override protected void onMeasure(int widthSpec, int heightSpec) {
+                setMeasuredDimension(MeasureSpec.getMode(widthSpec) == MeasureSpec.EXACTLY ? MeasureSpec.getSize(widthSpec) : 0,
+                        Math.max(1, m.px(1)));
+            }
+        };
         v.setBackgroundColor(0x334E627B);
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Math.max(1, m.px(1)));
         lp.setMargins(m.px(22), m.px(4), m.px(22), m.px(4));

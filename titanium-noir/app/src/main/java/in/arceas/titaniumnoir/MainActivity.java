@@ -699,6 +699,7 @@ public class MainActivity extends Activity {
         float fastest = (float) Math.sqrt(stiffness) * Math.abs(to - drawerOpen); // any faster would overshoot
         velocity = Math.max(-fastest, Math.min(fastest, velocity));
         drawerChase.start(drawerOpen, to, velocity, stiffness, 1f, this::setDrawer, () -> {
+            Log.i(TAG, "drawer " + (to == 1f ? "open" : "closed"));
             if (to == 0f) drawer.reset();
         });
     }
@@ -790,6 +791,8 @@ public class MainActivity extends Activity {
             } else if (mode == DRAWER) {
                 boolean up = dy < 0, flick = Math.abs(vy) > 500 && (vy < 0) == up;
                 boolean open = flick ? up : drawerOpen > .4f;
+                Log.i(TAG, "drawer let go at " + Math.round(drawerOpen * 100) + "% with speed " + Math.round(vy)
+                        + (flick ? " (a flick)" : "") + ": " + (open ? "opens" : "closes"));
                 animateDrawer(open ? 1 : 0, -vy / (metrics.h * .5f));
             } else if (dy > metrics.px(60) || (dy > metrics.px(30) && vy > 700)) {
                 notifications();

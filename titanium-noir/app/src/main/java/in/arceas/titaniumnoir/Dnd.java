@@ -137,7 +137,7 @@ final class Dnd {
             return;
         }
         view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-        if (source != DRAWER) a.home.zone(true, false);
+        // The Remove button waits until the finger really moves (see over): a hold that only wants the menu never shows it.
         if (source == HOME) a.home.lift(item);
     }
 

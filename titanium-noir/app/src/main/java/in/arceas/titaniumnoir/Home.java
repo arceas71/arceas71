@@ -136,6 +136,7 @@ final class Home extends FrameLayout {
 
     /** Plays when the home screen comes back after an app: the icons settle in from slightly large. */
     void enter() {
+        android.util.Log.i("TitaniumNoir", "welcome back");
         View page = pages[page()];
         page.animate().cancel();
         dock.animate().cancel();
