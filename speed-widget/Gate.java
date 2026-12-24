@@ -6,6 +6,32 @@ import android.os.*;
 import android.provider.Settings;
 import android.widget.Toast;
 public class Gate extends Activity {
+ public static class Setup extends Activity {
+  protected void onCreate(Bundle b){
+   super.onCreate(b);
+   android.widget.LinearLayout col=new android.widget.LinearLayout(this);
+   col.setOrientation(1);col.setGravity(17);col.setBackgroundColor(0xff090a10);
+   int pad=(int)(24*getResources().getDisplayMetrics().density);
+   col.setPadding(pad,pad,pad,pad);
+   android.view.View preview=getLayoutInflater().inflate(R.layout.speed,col,false);
+   col.addView(preview,8*pad,4*pad);
+   android.widget.TextView info=new android.widget.TextView(this);
+   info.setText("Speed Dot Clock\nTap the clock on your home screen for a 30-second speed check.");
+   info.setTextSize(17);info.setGravity(17);info.setPadding(0,pad,0,pad);col.addView(info);
+   android.widget.Button add=new android.widget.Button(this);add.setText("Add widget");
+   col.addView(add);setContentView(col);
+   add.setOnClickListener(new android.view.View.OnClickListener(){
+    public void onClick(android.view.View v){
+     android.appwidget.AppWidgetManager m=android.appwidget.AppWidgetManager.getInstance(Setup.this);
+     ComponentName name=new ComponentName(Setup.this,Meter.class);
+     try{
+      if(m.isRequestPinAppWidgetSupported()&&m.requestPinAppWidget(name,null,null))return;
+     }catch(RuntimeException ignored){}
+     info.setText("Long-press an empty space on your home screen, choose Widgets, then drag Speed Dot Clock onto the screen.");
+    }
+   });
+  }
+ }
  boolean busy;
  protected void onResume(){
   super.onResume();
