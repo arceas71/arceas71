@@ -19,7 +19,7 @@ public class Gate extends Activity {
    startActivityForResult(new Intent(Settings.ACTION_LOCATION_SOURCE_SETTINGS),2);return;
   }
   try{startForegroundService(new Intent(this,Sample.class));}
-  catch(RuntimeException e){Meter.show(this,"--","TAP TO RETRY");}
+  catch(RuntimeException e){Meter.clock(this);Toast.makeText(this,"Tap again to retry GPS",Toast.LENGTH_SHORT).show();}
   finish();
  }
  public void onRequestPermissionsResult(int code,String[] names,int[] values){
