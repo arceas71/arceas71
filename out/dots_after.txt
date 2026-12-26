@@ -1,0 +1,2 @@
+12-26 09:52:18.977  3781  3781 I TitaniumNoir: new-app dots: 2
+12-26 09:55:54.931  3781  3781 I TitaniumNoir: new-app dots: 0

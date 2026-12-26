@@ -1,0 +1,2 @@
+  mCurrentFocus=Window{9ef8a11 u0 in.arceas.titaniumnoir/in.arceas.titaniumnoir.MainActivity}
+  mFocusedApp=ActivityRecord{c24fd6d u0 in.arceas.titaniumnoir/.MainActivity} t16}

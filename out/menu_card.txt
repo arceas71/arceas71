@@ -1,0 +1,7 @@
+12-26 09:52:49.657  3781  3781 I TitaniumNoir: menu card at 190,719 size 340x345 above the icon at [292,1076][428,1251] on a screen 720x1600
+12-26 09:52:54.584  3781  3781 I TitaniumNoir: menu card at 190,719 size 340x345 above the icon at [292,1076][428,1251] on a screen 720x1600
+12-26 09:53:19.064  3781  3781 I TitaniumNoir: menu card at 190,369 size 340x345 above the icon at [292,726][428,901] on a screen 720x1600
+12-26 09:54:08.940  3781  3781 I TitaniumNoir: menu card at 53,833 size 340x345 below the icon at [158,655][289,821] on a screen 720x1600
+12-26 09:55:04.847  3781  3781 I TitaniumNoir: menu card at 54,563 size 340x144 below the icon at [20,201][428,551] on a screen 720x1600
+12-26 09:55:36.001  3781  3781 I TitaniumNoir: menu card at 53,833 size 340x345 below the icon at [158,655][289,821] on a screen 720x1600
+12-26 09:57:13.106  9708  9708 I TitaniumNoir: menu card at 54,1141 size 340x281 above the icon at [156,1434][292,1540] on a screen 720x1600

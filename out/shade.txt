@@ -1,0 +1,2 @@
+12-26 09:56:08.195  3781  3781 I TitaniumNoir: swipe down from 640,621 pulls the notifications
+12-26 09:56:08.364  3781  3781 I TitaniumNoir: notifications pulled down

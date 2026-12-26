@@ -1,0 +1,8 @@
+--------- beginning of main
+12-26 09:52:18.535  3781  3781 I TitaniumNoir: metrics 720x1600 status=145 left=20 top=201 cellW=136 cellH=175 icon=106 dotsY=1321 dockTop=1434
+12-26 09:52:18.547  3781  3781 I TitaniumNoir: icon brightness 2 at start
+12-26 09:52:18.976  3781  3820 I TitaniumNoir: launcher apps seen 20, packages seen 207
+12-26 09:52:18.977  3781  3781 I TitaniumNoir: new-app dots: 2
+12-26 09:52:19.063  3781  3781 I TitaniumNoir: home ready, apps=20
+12-26 09:52:23.978  3781  3832 I TitaniumNoir: icons ready 20
+12-26 09:52:26.491  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.android.nfc

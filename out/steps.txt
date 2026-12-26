@@ -1,0 +1,80 @@
+09:51:59 install
+09:52:27 system has 20 launcher apps besides this one, the launcher saw 20 (207 packages)
+09:52:27 grid left=20 top=201 cell=136x175 status=145
+09:52:28 shot 01_welcome
+09:52:30 tapped Later
+09:52:33 shot 02_home
+09:52:37 shot 03_page2
+09:52:39 shot 04_page3
+09:52:43 shot 05_back_on_page1
+09:52:51 shot 06_app_menu_swipe
+09:52:56 shot 07_app_menu_events
+09:53:00 tapped Settings
+09:53:05 shot 08_settings_app
+09:53:08 shot 09_back_from_settings
+09:53:13 shot 10_dragging
+09:53:15 shot 11_dropped
+09:53:21 shot 11b_menu_upper_half
+09:53:27 shot 12_joining
+09:53:29 shot 13_folder_made
+09:53:34 shot 14_folder_open
+09:53:36 tapped Rename
+09:53:42 shot 15_renaming
+09:53:44 tapped Save
+09:53:47 shot 16_renamed
+09:53:51 shot 17_google_folder
+09:53:55 shot 18_drawer
+09:53:57 tapped Enter an app name
+09:54:01 shot 19_search
+09:54:03 shot 20_letter_strip
+09:54:11 shot 21_drawer_menu
+09:54:13 tapped Add to home
+09:54:16 shot 22_added_from_menu
+09:54:18 shot 23a_drawer_opened
+09:54:23 shot 23_drawer_drag
+09:54:25 shot 24_after_drawer_drag
+09:54:32 shot 25_to_remove
+09:54:35 shot 26_after_remove
+09:54:36 shot 27_after_home_key
+09:54:39 shot 28_settings
+09:54:41 tapped Set up my widgets
+09:54:47 shot 29_setup_other_app_1
+09:54:55 shot 30_widgets_page1
+09:54:57 shot 31_widgets_page2
+09:54:59 shot 32_widgets_page3
+09:55:07 shot 33_widget_menu
+09:55:09 tapped Resize
+09:55:11 shot 34_widget_resize
+09:55:13 tapped Done
+09:55:15 shot 35_widget_resized
+09:55:17 tapped Phone
+09:55:26 shot 36_after_home_key_from_app
+09:55:26 shot 37_end
+09:55:31 shot 39_drawer_with_new_dots
+09:55:38 shot 40_app_menu_with_shortcut
+09:55:40 tapped Home
+09:55:46 shot 41_shortcut_started
+09:55:55 no 'A Art' on screen
+09:55:55 using 92,406 for 'A Art'
+09:55:55 tapped A Art in the drawer
+09:55:58 shot 43_new_app_opened
+09:56:05 shot 45_drawer_dots_gone
+09:56:11 shot 46_notifications
+09:56:14 shot 47_after_notifications
+09:56:22 tapped Icon brightness
+09:56:24 shot 50_brightness_sheet
+09:56:26 tapped Deep
+09:56:31 shot 51_level_deep
+09:56:38 tapped Icon brightness
+09:56:42 tapped Balanced
+09:56:46 shot 52_level_balanced
+09:56:49 shot 53_drawer_balanced
+09:56:59 slow motion: animator scale 6
+09:57:02 shot 60_press_in
+09:57:22 shot 63_menu_open
+09:57:43 shot 66_drawer_open
+09:58:47 shot 73_slow_motion_end
+09:58:55 shot 38_after_restart
+09:58:59 shot 48_cold_start_first_moment
+09:59:06 shot 49_cold_start_settled
+09:59:06 done: alive

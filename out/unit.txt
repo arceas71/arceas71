@@ -1,0 +1,5 @@
+brightness plate: deep 47, balanced 66, bright 88
+brightness ring: deep 55, balanced 72, bright 88
+brightness picture: deep 89, balanced 99, bright 109
+brightness outline: deep 50, balanced 67, bright 82
+173 checks, 0 failed

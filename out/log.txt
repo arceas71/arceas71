@@ -1,0 +1,225 @@
+--------- beginning of main
+12-26 09:52:18.535  3781  3781 I TitaniumNoir: metrics 720x1600 status=145 left=20 top=201 cellW=136 cellH=175 icon=106 dotsY=1321 dockTop=1434
+12-26 09:52:18.547  3781  3781 I TitaniumNoir: icon brightness 2 at start
+12-26 09:52:18.976  3781  3820 I TitaniumNoir: launcher apps seen 20, packages seen 207
+12-26 09:52:18.977  3781  3781 I TitaniumNoir: new-app dots: 2
+12-26 09:52:19.063  3781  3781 I TitaniumNoir: home ready, apps=20
+12-26 09:52:23.978  3781  3832 I TitaniumNoir: icons ready 20
+12-26 09:52:26.491  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.android.nfc
+12-26 09:52:27.581  3781  3820 I TitaniumNoir: launcher apps seen 20, packages seen 207
+12-26 09:52:27.945  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.googlequicksearchbox
+12-26 09:52:28.000  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.apps.messaging
+12-26 09:52:28.030  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.android.camera2
+12-26 09:52:28.112  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.apps.docs
+12-26 09:52:28.145  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.apps.maps
+12-26 09:52:28.222  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.gms
+12-26 09:52:28.261  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.gsf
+12-26 09:52:28.268  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.calendar
+12-26 09:52:28.272  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.android.settings
+12-26 09:52:28.278  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.settings.intelligence
+12-26 09:52:28.306  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.android.remoteprovisioner
+12-26 09:52:28.314  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.android.traceur
+12-26 09:52:29.326  3781  3820 I TitaniumNoir: launcher apps seen 20, packages seen 207
+12-26 09:52:31.900  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.gm
+12-26 09:52:32.928  3781  3820 I TitaniumNoir: launcher apps seen 20, packages seen 207
+12-26 09:52:33.211  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.permissioncontroller
+12-26 09:52:33.441  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.settings.intelligence
+12-26 09:52:33.451  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.settings.intelligence
+12-26 09:52:34.458  3781  3820 I TitaniumNoir: launcher apps seen 20, packages seen 207
+12-26 09:52:35.046  3781  3781 I TitaniumNoir: swipe left from 600,621 turns the pages
+12-26 09:52:37.329  3781  3781 I TitaniumNoir: swipe left from 600,621 turns the pages
+12-26 09:52:38.054  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.youtube
+12-26 09:52:38.186  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.googlequicksearchbox
+12-26 09:52:38.261  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.apps.messaging
+12-26 09:52:38.311  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.android.vending
+12-26 09:52:38.331  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.gm
+12-26 09:52:38.351  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.setupwizard
+12-26 09:52:38.369  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.apps.wellbeing
+12-26 09:52:38.499  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.apps.maps
+12-26 09:52:38.512  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.gms
+12-26 09:52:38.530  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.apps.photos
+12-26 09:52:38.538  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.settings.intelligence
+12-26 09:52:38.550  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.projection.gearhead
+12-26 09:52:39.385  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.googlequicksearchbox
+12-26 09:52:39.729  3781  3781 I TitaniumNoir: swipe right from 120,621 turns the pages
+12-26 09:52:40.588  3781  3820 I TitaniumNoir: launcher apps seen 20, packages seen 207
+12-26 09:52:41.645  3781  3781 I TitaniumNoir: swipe right from 120,621 turns the pages
+12-26 09:52:43.706  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.gms
+12-26 09:52:44.715  3781  3820 I TitaniumNoir: launcher apps seen 20, packages seen 207
+12-26 09:52:44.965  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.gms
+12-26 09:52:45.987  3781  3820 I TitaniumNoir: launcher apps seen 20, packages seen 207
+12-26 09:52:48.634  3781  3781 I TitaniumNoir: lift from home
+12-26 09:52:48.880  3781  3781 I TitaniumNoir: drag begins at 360,1162
+12-26 09:52:49.632  3781  3781 I TitaniumNoir: drop at 360,1162 without moving
+12-26 09:52:49.637  3781  3781 I TitaniumNoir: drag ended, opening the menu
+12-26 09:52:49.641  3781  3781 I TitaniumNoir: shortcuts for Calendar: 2
+12-26 09:52:49.657  3781  3781 I TitaniumNoir: menu card at 190,719 size 340x345 above the icon at [292,1076][428,1251] on a screen 720x1600
+12-26 09:52:53.459  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.as
+12-26 09:52:53.530  3781  3781 I TitaniumNoir: lift from home
+12-26 09:52:54.299  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.settings.intelligence
+12-26 09:52:54.565  3781  3781 I TitaniumNoir: drop at 360,1162 without moving
+12-26 09:52:54.566  3781  3781 I TitaniumNoir: drag ended, opening the menu
+12-26 09:52:54.567  3781  3781 I TitaniumNoir: shortcuts for Calendar: 2
+12-26 09:52:54.584  3781  3781 I TitaniumNoir: menu card at 190,719 size 340x345 above the icon at [292,1076][428,1251] on a screen 720x1600
+12-26 09:52:55.349  3781  3820 I TitaniumNoir: launcher apps seen 20, packages seen 207
+12-26 09:53:05.506  3781  3781 I TitaniumNoir: welcome back
+12-26 09:53:10.552  3781  3781 I TitaniumNoir: lift from home
+12-26 09:53:11.579  3781  3781 I TitaniumNoir: drag begins at 360,1102
+12-26 09:53:11.644  3781  3781 I TitaniumNoir: drag moved
+12-26 09:53:13.171  3781  3781 I TitaniumNoir: drop at 360,796 after moving
+12-26 09:53:13.174  3781  3781 I TitaniumNoir: drag ended
+12-26 09:53:13.822  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.apps.messaging
+12-26 09:53:13.838  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.gms
+12-26 09:53:14.846  3781  3820 I TitaniumNoir: launcher apps seen 20, packages seen 207
+12-26 09:53:15.125  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.gms
+12-26 09:53:16.141  3781  3820 I TitaniumNoir: launcher apps seen 20, packages seen 207
+12-26 09:53:18.021  3781  3781 I TitaniumNoir: lift from home
+12-26 09:53:19.044  3781  3781 I TitaniumNoir: drop at 360,813 without moving
+12-26 09:53:19.045  3781  3781 I TitaniumNoir: drag ended, opening the menu
+12-26 09:53:19.047  3781  3781 I TitaniumNoir: shortcuts for Calendar: 2
+12-26 09:53:19.064  3781  3781 I TitaniumNoir: menu card at 190,369 size 340x345 above the icon at [292,726][428,901] on a screen 720x1600
+12-26 09:53:20.844  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.gms
+12-26 09:53:21.858  3781  3820 I TitaniumNoir: launcher apps seen 20, packages seen 207
+12-26 09:53:23.052  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.gms
+12-26 09:53:24.061  3781  3820 I TitaniumNoir: launcher apps seen 20, packages seen 207
+12-26 09:53:24.850  3781  3781 I TitaniumNoir: lift from home
+12-26 09:53:25.872  3781  3781 I TitaniumNoir: drag begins at 474,1102
+12-26 09:53:25.910  3781  3781 I TitaniumNoir: drag moved
+12-26 09:53:27.330  3781  3781 I TitaniumNoir: drop at 360,796 after moving
+12-26 09:53:27.354  3781  3781 I TitaniumNoir: drag ended
+12-26 09:53:31.363  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.gms
+12-26 09:53:32.544  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.gms
+12-26 09:53:32.618  3781  3820 I TitaniumNoir: launcher apps seen 20, packages seen 207
+12-26 09:53:33.551  3781  3820 I TitaniumNoir: launcher apps seen 20, packages seen 207
+12-26 09:53:42.072  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.googlequicksearchbox
+12-26 09:53:43.103  3781  3820 I TitaniumNoir: launcher apps seen 20, packages seen 207
+12-26 09:53:52.862  3781  3781 I TitaniumNoir: swipe up from 600,621 pulls the drawer
+12-26 09:53:53.228  3781  3781 I TitaniumNoir: drawer let go at 50% with speed 0: opens
+12-26 09:53:53.772  3781  3781 I TitaniumNoir: drawer open
+12-26 09:54:07.903  3781  3781 I TitaniumNoir: lift from drawer
+12-26 09:54:08.884  3781  3781 I TitaniumNoir: drop at 223,738 without moving
+12-26 09:54:08.886  3781  3781 I TitaniumNoir: drag ended, opening the menu
+12-26 09:54:08.887  3781  3781 I TitaniumNoir: shortcuts for Maps: 2
+12-26 09:54:08.940  3781  3781 I TitaniumNoir: menu card at 53,833 size 340x345 below the icon at [158,655][289,821] on a screen 720x1600
+12-26 09:54:13.548  3781  3781 I TitaniumNoir: drawer closed
+12-26 09:54:16.262  3781  3781 I TitaniumNoir: swipe up from 600,621 pulls the drawer
+12-26 09:54:16.490  3781  3781 I TitaniumNoir: drawer let go at 50% with speed 0: opens
+12-26 09:54:17.092  3781  3781 I TitaniumNoir: drawer open
+12-26 09:54:17.734  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.gms
+12-26 09:54:18.724  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.gms
+12-26 09:54:19.734  3781  3820 I TitaniumNoir: launcher apps seen 20, packages seen 207
+12-26 09:54:20.922  3781  3781 I TitaniumNoir: lift from drawer
+12-26 09:54:21.839  3781  3781 I TitaniumNoir: drag begins at 442,857
+12-26 09:54:21.877  3781  3781 I TitaniumNoir: drag moved
+12-26 09:54:22.503  3781  3781 I TitaniumNoir: drawer closed
+12-26 09:54:23.208  3781  3781 I TitaniumNoir: drop at 224,621 after moving
+12-26 09:54:23.214  3781  3781 I TitaniumNoir: drag ended
+12-26 09:54:25.446  3781  3781 I TitaniumNoir: home pressed
+12-26 09:54:26.655  3781  3781 I TitaniumNoir: home pressed
+12-26 09:54:30.271  3781  3781 I TitaniumNoir: lift from home
+12-26 09:54:31.289  3781  3781 I TitaniumNoir: drag begins at 360,710
+12-26 09:54:31.314  3781  3781 I TitaniumNoir: drag moved
+12-26 09:54:32.676  3781  3781 I TitaniumNoir: drop at 360,193 after moving
+12-26 09:54:32.681  3781  3781 I TitaniumNoir: drag ended
+12-26 09:54:34.902  3781  3781 I TitaniumNoir: home pressed
+12-26 09:54:41.643  3781  3781 I TitaniumNoir: adding widget in.arceas.fixture/.Clock
+12-26 09:54:41.681  3781  3781 I TitaniumNoir: adding widget com.google.android.googlequicksearchbox/.SearchWidgetProvider
+12-26 09:54:41.731  3781  3781 I TitaniumNoir: adding widget com.google.android.gm/.widget.GmailWidgetProvider
+12-26 09:54:47.836  3781  3781 I TitaniumNoir: skipped com.google.android.gm/.widget.GmailWidgetProvider
+12-26 09:54:47.841  3781  3781 I TitaniumNoir: no widget for whatsapp
+12-26 09:54:47.858  3781  3781 I TitaniumNoir: adding widget com.google.android.apps.wellbeing/.widget.screentime.ScreenTimeWidgetProviderReceiver_Receiver
+12-26 09:54:48.006  3781  3781 I TitaniumNoir: setup finished: 3 added, 1 missing, 1 skipped
+12-26 09:54:48.006  3781  3781 I TitaniumNoir: home pressed
+12-26 09:54:48.007  3781  3781 I TitaniumNoir: welcome back
+12-26 09:54:55.312  3781  3781 I TitaniumNoir: swipe left from 600,621 turns the pages
+12-26 09:54:57.429  3781  3781 I TitaniumNoir: swipe left from 600,621 turns the pages
+12-26 09:54:59.545  3781  3781 I TitaniumNoir: swipe right from 120,621 turns the pages
+12-26 09:55:01.495  3781  3781 I TitaniumNoir: swipe right from 120,621 turns the pages
+12-26 09:55:03.811  3781  3781 I TitaniumNoir: lift from home
+12-26 09:55:04.828  3781  3781 I TitaniumNoir: drop at 224,375 without moving
+12-26 09:55:04.829  3781  3781 I TitaniumNoir: drag ended, opening the menu
+12-26 09:55:04.847  3781  3781 I TitaniumNoir: menu card at 54,563 size 340x144 below the icon at [20,201][428,551] on a screen 720x1600
+12-26 09:55:22.428  3781  3781 I TitaniumNoir: home pressed
+12-26 09:55:22.440  3781  3781 I TitaniumNoir: welcome back
+12-26 09:55:26.093  3781  3781 I TitaniumNoir: home pressed
+12-26 09:55:27.345  3781  3781 I TitaniumNoir: swipe up from 600,621 pulls the drawer
+12-26 09:55:27.642  3781  3781 I TitaniumNoir: drawer let go at 50% with speed 0: opens
+12-26 09:55:28.158  3781  3781 I TitaniumNoir: drawer open
+12-26 09:55:35.070  3781  3781 I TitaniumNoir: lift from drawer
+12-26 09:55:35.986  3781  3781 I TitaniumNoir: drop at 223,738 without moving
+12-26 09:55:35.986  3781  3781 I TitaniumNoir: drag ended, opening the menu
+12-26 09:55:35.988  3781  3781 I TitaniumNoir: shortcuts for Maps: 2
+12-26 09:55:36.001  3781  3781 I TitaniumNoir: menu card at 53,833 size 340x345 below the icon at [158,655][289,821] on a screen 720x1600
+12-26 09:55:40.066  3781  3781 I TitaniumNoir: shortcut Home of com.google.android.apps.maps started
+12-26 09:55:44.359  3781  3781 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.apps.maps
+12-26 09:55:45.366  3781  3820 I TitaniumNoir: launcher apps seen 20, packages seen 207
+12-26 09:55:46.223  3781  3781 I TitaniumNoir: home pressed
+12-26 09:55:46.223  3781  3781 I TitaniumNoir: welcome back
+12-26 09:55:47.577  3781  3781 I TitaniumNoir: home pressed
+12-26 09:55:48.912  3781  3781 I TitaniumNoir: swipe up from 600,621 pulls the drawer
+12-26 09:55:49.219  3781  3781 I TitaniumNoir: drawer let go at 50% with speed 0: opens
+12-26 09:55:49.778  3781  3781 I TitaniumNoir: drawer open
+12-26 09:55:54.931  3781  3781 I TitaniumNoir: new-app dots: 0
+12-26 09:55:58.086  3781  3781 I TitaniumNoir: home pressed
+12-26 09:55:58.086  3781  3781 I TitaniumNoir: welcome back
+12-26 09:55:59.306  3781  3781 I TitaniumNoir: home pressed
+12-26 09:56:02.628  3781  3781 I TitaniumNoir: swipe up from 600,621 pulls the drawer
+12-26 09:56:02.872  3781  3781 I TitaniumNoir: drawer let go at 50% with speed 0: opens
+12-26 09:56:03.360  3781  3781 I TitaniumNoir: drawer open
+12-26 09:56:05.721  3781  3781 I TitaniumNoir: home pressed
+12-26 09:56:06.337  3781  3781 I TitaniumNoir: drawer closed
+12-26 09:56:06.942  3781  3781 I TitaniumNoir: home pressed
+12-26 09:56:08.195  3781  3781 I TitaniumNoir: swipe down from 640,621 pulls the notifications
+12-26 09:56:08.364  3781  3781 I TitaniumNoir: notifications pulled down
+12-26 09:56:12.415  3781  3781 I TitaniumNoir: home pressed
+12-26 09:56:13.843  3781  3781 I TitaniumNoir: home pressed
+12-26 09:56:26.498  3781  3781 I TitaniumNoir: icon brightness changed to 0
+12-26 09:56:26.561  3781  3820 I TitaniumNoir: launcher apps seen 20, packages seen 207
+12-26 09:56:26.592  3781  3781 I TitaniumNoir: home ready, apps=20
+12-26 09:56:28.584  3781  3832 I TitaniumNoir: icons ready 20
+12-26 09:56:42.062  3781  3781 I TitaniumNoir: icon brightness changed to 1
+12-26 09:56:42.074  3781  3820 I TitaniumNoir: launcher apps seen 20, packages seen 207
+12-26 09:56:42.104  3781  3781 I TitaniumNoir: home ready, apps=20
+12-26 09:56:43.294  3781  3832 I TitaniumNoir: icons ready 20
+12-26 09:56:46.362  3781  3781 I TitaniumNoir: swipe up from 600,621 pulls the drawer
+12-26 09:56:46.634  3781  3781 I TitaniumNoir: drawer let go at 50% with speed 0: opens
+12-26 09:56:47.114  3781  3781 I TitaniumNoir: drawer open
+12-26 09:56:49.471  3781  3781 I TitaniumNoir: home pressed
+12-26 09:56:50.013  3781  3781 I TitaniumNoir: drawer closed
+12-26 09:56:50.687  3781  3781 I TitaniumNoir: home pressed
+12-26 09:56:54.554  9708  9708 I TitaniumNoir: metrics 720x1600 status=145 left=20 top=201 cellW=136 cellH=175 icon=106 dotsY=1321 dockTop=1434
+12-26 09:56:54.557  9708  9708 I TitaniumNoir: icon brightness 1 at start
+12-26 09:56:54.625  9708  9708 I TitaniumNoir: new-app dots: 0
+12-26 09:56:54.728  9708  9708 I TitaniumNoir: home ready, apps=20
+12-26 09:56:54.748  9708  9708 I TitaniumNoir: home shown from the kept list in 123 ms
+12-26 09:56:54.770  9708  9732 I TitaniumNoir: icons ready 20
+12-26 09:56:54.962  9708  9733 I TitaniumNoir: launcher apps seen 20, packages seen 207
+12-26 09:57:12.145  9708  9708 I TitaniumNoir: lift from home
+12-26 09:57:13.080  9708  9708 I TitaniumNoir: drop at 224,1486 without moving
+12-26 09:57:13.080  9708  9708 I TitaniumNoir: drag ended, opening the menu
+12-26 09:57:13.083  9708  9708 I TitaniumNoir: shortcuts for Chrome: 1
+12-26 09:57:13.106  9708  9708 I TitaniumNoir: menu card at 54,1141 size 340x281 above the icon at [156,1434][292,1540] on a screen 720x1600
+12-26 09:57:29.295  9708  9708 I TitaniumNoir: swipe up from 600,621 pulls the drawer
+12-26 09:57:29.561  9708  9708 I TitaniumNoir: drawer let go at 50% with speed 0: opens
+12-26 09:57:32.818  9708  9708 I TitaniumNoir: drawer open
+12-26 09:57:43.588  9708  9708 I TitaniumNoir: drawer let go at 13% with speed 2800 (a flick): closes
+12-26 09:57:45.559  9708  9708 I TitaniumNoir: drawer closed
+12-26 09:57:52.945  9708  9708 I TitaniumNoir: swipe left from 600,621 turns the pages
+12-26 09:58:01.895  9708  9708 I TitaniumNoir: swipe right from 120,621 turns the pages
+12-26 09:58:34.551  9708  9708 I TitaniumNoir: home pressed
+12-26 09:58:34.551  9708  9708 I TitaniumNoir: welcome back
+12-26 09:58:46.938  9708  9708 I TitaniumNoir: home pressed
+12-26 09:58:50.389 10565 10565 I TitaniumNoir: metrics 720x1600 status=145 left=20 top=201 cellW=136 cellH=175 icon=106 dotsY=1321 dockTop=1434
+12-26 09:58:50.452 10565 10565 I TitaniumNoir: icon brightness 1 at start
+12-26 09:58:50.559 10565 10565 I TitaniumNoir: new-app dots: 0
+12-26 09:58:50.614 10565 10565 I TitaniumNoir: home ready, apps=20
+12-26 09:58:50.625 10565 10565 I TitaniumNoir: home shown from the kept list in 67 ms
+12-26 09:58:50.627 10565 10587 I TitaniumNoir: icons ready 20
+12-26 09:58:50.722 10565 10589 I TitaniumNoir: launcher apps seen 20, packages seen 207
+12-26 09:58:57.324 10624 10624 I TitaniumNoir: metrics 720x1600 status=145 left=20 top=201 cellW=136 cellH=175 icon=106 dotsY=1321 dockTop=1434
+12-26 09:58:57.328 10624 10624 I TitaniumNoir: icon brightness 1 at start
+12-26 09:58:57.363 10624 10624 I TitaniumNoir: new-app dots: 0
+12-26 09:58:57.435 10624 10624 I TitaniumNoir: home ready, apps=20
+12-26 09:58:57.447 10624 10624 I TitaniumNoir: home shown from the kept list in 84 ms
+12-26 09:58:57.449 10624 10648 I TitaniumNoir: icons ready 20
+12-26 09:58:57.582 10624 10649 I TitaniumNoir: launcher apps seen 20, packages seen 207

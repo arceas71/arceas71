@@ -1,0 +1,6 @@
+12-26 09:52:49.641  3781  3781 I TitaniumNoir: shortcuts for Calendar: 2
+12-26 09:52:54.567  3781  3781 I TitaniumNoir: shortcuts for Calendar: 2
+12-26 09:53:19.047  3781  3781 I TitaniumNoir: shortcuts for Calendar: 2
+12-26 09:54:08.887  3781  3781 I TitaniumNoir: shortcuts for Maps: 2
+12-26 09:55:35.988  3781  3781 I TitaniumNoir: shortcuts for Maps: 2
+12-26 09:55:40.066  3781  3781 I TitaniumNoir: shortcut Home of com.google.android.apps.maps started
