@@ -784,6 +784,8 @@ public class MainActivity extends Activity {
          * touch events arrive late it can come out too small, or even backwards.
          */
         @Override public void release(float dx, float dy, float vx, float vy) {
+            // Decide from where the finger really let go, not from the last move event before it.
+            if (dx != 0 || dy != 0) drag(dx, dy);
             if (mode == PAGES) {
                 int target = Math.round(home.position());
                 if (Math.abs(vx) > 700 && dx != 0 && (vx < 0) == (dx < 0)) target = Math.round(from) + (dx < 0 ? 1 : -1);
