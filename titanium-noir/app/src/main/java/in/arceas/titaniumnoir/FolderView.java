@@ -54,13 +54,13 @@ final class FolderView extends FrameLayout {
         setOnClickListener(v -> dismiss(false));
 
         scrim = new View(a);
-        scrim.setBackgroundColor(0xB005070D);
+        scrim.setBackgroundColor(0xC405070D);
         addView(scrim, new LayoutParams(-1, -1));
 
         card = new LinearLayout(a);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setClickable(true);
-        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xF22D3644, 0xF2141B27, 0xF20A0F18});
+        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFF2D3644, 0xFF141B27, 0xFF0A0F18});
         g.setCornerRadius(m.px(40));
         g.setStroke(Math.max(1, m.px(1.5f)), 0x884E627B);
         card.setBackground(g);

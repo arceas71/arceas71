@@ -76,7 +76,7 @@ hold_events() { adb shell input motionevent DOWN "$1" "$2"; sleep 1.4; adb shell
 # there already), then lets go without moving and takes another (the menu stays, the frame of a widget appears).
 hold_shot() { # x y name-while-holding [name-after]
   adb shell input motionevent DOWN "$1" "$2"
-  sleep 1.4
+  sleep 2.6
   shot "$3"
   adb shell input motionevent UP "$1" "$2"
   sleep 1.8
@@ -353,9 +353,15 @@ adb shell dumpsys appwidget > out/appwidget.txt 2>&1
 
 # A real widget: held, it is picked up with the Remove button at once and no menu; let go, it shows a frame.
 hold_shot 224 $((TOP + CH)) 33_widget_held 33b_widget_frame
-# Drag the dot on the frame's right edge one cell to the right.
+# Drag the dot on the frame's right edge one cell to the left (to the right is where Maps is, so it could not grow),
+# then the dot on the bottom edge one cell up. Both must be taken: the widget gets smaller each time.
 RX=$((LEFT + 3 * CW - 10))
-adb shell input swipe "$RX" $((TOP + CH)) $((RX + CW)) $((TOP + CH)) 400
+adb shell input swipe "$RX" $((TOP + CH)) $((RX - CW)) $((TOP + CH)) 500
+sleep 1.5
+shot 34_widget_narrower
+BX=$((LEFT + CW))
+BY=$((TOP + 2 * CH - 10))
+adb shell input swipe "$BX" "$BY" "$BX" $((BY - CH)) 500
 sleep 1.5
 shot 34_widget_resized
 launcher_log | grep -E "resize frame|widget resized" > out/resize.txt
@@ -566,7 +572,7 @@ frames 75_edit_closing 4
 sleep 5
 
 # Carry an icon to an empty cell and let go: it flies in from where the finger let go and settles.
-if at Calendar; then
+if at YouTube; then
   CX=$X; CY=$Y; TX=$(cx 4); TY=$(cy 3)
   adb shell input motionevent DOWN "$CX" "$CY"
   sleep 1.4
