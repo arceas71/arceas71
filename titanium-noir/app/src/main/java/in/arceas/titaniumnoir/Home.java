@@ -10,11 +10,12 @@ import android.graphics.Typeface;
 import android.graphics.drawable.GradientDrawable;
 import android.content.Context;
 import android.os.IBinder;
+import android.os.SystemClock;
 import android.util.TypedValue;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
-import android.view.animation.DecelerateInterpolator;
+import android.view.animation.Interpolator;
 import android.widget.FrameLayout;
 import android.widget.TextView;
 import java.util.ArrayList;
@@ -25,17 +26,29 @@ import org.json.JSONObject;
 /** The home screen: three pages that slide, the bottom row, the page dots and what you drag onto them. */
 final class Home extends FrameLayout {
     static final int NONE = 0, FREE = 1, JOIN = 2, BAD = 3;
+    /** How the pages move when they turn: folding at the seam, plain sliding, or receding and fading. */
+    static final int FOLD = 0, SLIDE = 1, ZOOM = 2;
 
     private final MainActivity a;
     private final Metrics m;
     private final FrameLayout strip, dock;
-    private final FrameLayout[] pages = new FrameLayout[Metrics.PAGES];
+    private final Page[] pages = new Page[Metrics.PAGES];
     private final Dots dots;
     private final Hint hint;
+    private final EditBar bar;
     private final Motion.Chase glide;
     private final WallpaperManager wallpapers;
     private float position;
     private JSONObject lifted;
+    private int effect = FOLD;
+    /** True while the pages are moving, so each is drawn once and then only slid about. */
+    private boolean layered;
+    /** Editing the home screen (after a long press on empty space): 0 not, 1 fully, and the move between. */
+    private boolean editOn;
+    private float editK;
+    private ValueAnimator editing;
+    private float sentOffset = -1f;
+    private long sentAt;
 
     /** A page of the home screen. Fading one does not need a see-through copy of everything on it. */
     private static final class Page extends FrameLayout {
@@ -66,6 +79,28 @@ final class Home extends FrameLayout {
         addView(dots, dp);
         hint = new Hint();
         addView(hint, new LayoutParams(-1, -1));
+        bar = new EditBar(a, m, new EditBar.Tools() {
+            @Override public void widgets() {
+                edit(false);
+                a.menus.widgets();
+            }
+
+            @Override public void wallpaper() {
+                edit(false);
+                a.wallpaper();
+            }
+
+            @Override public void icons() {
+                edit(false);
+                a.menus.brightness();
+            }
+
+            @Override public void settings() {
+                edit(false);
+                a.menus.settings();
+            }
+        });
+        addView(bar, new LayoutParams(-1, -1));
     }
 
     // ------------------------------------------------------------------ pages
@@ -74,27 +109,73 @@ final class Home extends FrameLayout {
 
     int page() { return Math.round(Math.max(0, Math.min(Metrics.PAGES - 1, position))); }
 
-    /** Slides the pages to p. The page that leaves shrinks and fades a little, the one that arrives grows in. */
+    void effect(int e) {
+        effect = e;
+        position(position);
+    }
+
+    int effect() { return effect; }
+
+    /**
+     * Slides the pages to p. The strip follows the finger exactly. On top of that each page takes a pose that
+     * depends on how far it is from the middle: folded at the seam like the pages of a book (the default),
+     * not at all (slide), or smaller and fainter (zoom).
+     */
     void position(float p) {
         position = p;
         strip.setTranslationX(-p * m.w);
         dots.position(Math.max(0, Math.min(Metrics.PAGES - 1, p)));
         for (int i = 0; i < pages.length; i++) {
-            float d = Math.min(1f, Math.abs(i - p));
-            float k = 1f - .09f * d;
-            pages[i].setScaleX(k);
-            pages[i].setScaleY(k);
-            pages[i].setAlpha(1f - .55f * d);
+            Page page = pages[i];
+            float o = i - p, d = Math.min(1f, Math.abs(o)), scale = 1f, tilt = 0f, alpha = 1f, pivot = m.w / 2f;
+            if (effect == FOLD) {
+                scale = 1f - .05f * d;
+                tilt = 24f * Math.max(-1f, Math.min(1f, o));
+                pivot = o < 0 ? m.w : 0f;
+            } else if (effect == ZOOM) {
+                scale = 1f - .14f * d;
+                alpha = 1f - .45f * d;
+            }
+            scale *= 1f - .07f * editK;
+            page.setPivotX(pivot);
+            page.setPivotY(m.h / 2f);
+            page.setScaleX(scale);
+            page.setScaleY(scale);
+            page.setRotationY(tilt);
+            page.setAlpha(alpha);
+            page.setTranslationY(-m.px(34) * editK);
         }
-        slideWallpaper(p);
+        slideWallpaper(p, false);
     }
 
-    /** The wallpaper drifts a little with the pages, as it does on the stock home screen. */
-    private void slideWallpaper(float p) {
+    /** While the pages move each is drawn once into its own layer, so turning them costs little. */
+    private void swiping(boolean on) {
+        if (on == layered) return;
+        layered = on;
+        for (Page page : pages) page.setLayerType(on ? LAYER_TYPE_HARDWARE : LAYER_TYPE_NONE, null);
+    }
+
+    /** A swipe has taken hold of the pages. */
+    void grab() {
+        stop();
+        swiping(true);
+    }
+
+    /**
+     * The wallpaper drifts a little with the pages, as it does on the stock home screen. Telling the system
+     * costs a call across processes, so while the pages move it is done a few times a second, not every frame.
+     */
+    private void slideWallpaper(float p, boolean now) {
         IBinder window = getWindowToken();
         if (window == null) return;
+        float offset = Math.max(0f, Math.min(1f, p / (Metrics.PAGES - 1)));
+        long time = SystemClock.uptimeMillis();
+        if (!now && (Math.abs(offset - sentOffset) < .004f || time - sentAt < 33)) return;
+        if (offset == sentOffset) return;
+        sentOffset = offset;
+        sentAt = time;
         try {
-            wallpapers.setWallpaperOffsets(window, Math.max(0f, Math.min(1f, p / (Metrics.PAGES - 1))), .5f);
+            wallpapers.setWallpaperOffsets(window, offset, .5f);
         } catch (RuntimeException ignored) {
             // a wallpaper that cannot move is fine
         }
@@ -107,7 +188,7 @@ final class Home extends FrameLayout {
         } catch (RuntimeException ignored) {
             // see slideWallpaper
         }
-        slideWallpaper(position);
+        slideWallpaper(position, true);
     }
 
     void goTo(int target, boolean animate) { goTo(target, animate, 0f); }
@@ -118,10 +199,16 @@ final class Home extends FrameLayout {
         target = Math.max(0, Math.min(Metrics.PAGES - 1, target));
         if (!animate || target == position) {
             position(target);
+            slideWallpaper(target, true);
+            swiping(false);
             return;
         }
+        swiping(true);
         if ((target - position) * velocity < 0) velocity = 0; // a speed that disagrees with the move is not trusted
-        glide.start(position, target, Math.max(-8f, Math.min(8f, velocity)), 330f, .88f, this::position, null);
+        glide.start(position, target, Math.max(-8f, Math.min(8f, velocity)), 320f, .9f, this::position, () -> {
+            slideWallpaper(position, true);
+            swiping(false);
+        });
     }
 
     /** Brings any move to a halt and puts everything at rest where it is. */
@@ -129,9 +216,43 @@ final class Home extends FrameLayout {
         glide.stop();
         for (FrameLayout p : pages) p.animate().cancel();
         dock.animate().cancel();
-        dock.setTranslationY(0f);
-        dock.setAlpha(1f);
+        applyEdit();
         position(position);
+    }
+
+    // ------------------------------------------------------------------ editing
+
+    boolean editing() { return editOn; }
+
+    void edit(boolean on) { edit(on, true); }
+
+    /** Enters or leaves the editing state: the pages shrink a little and the bottom row gives way to the tools. */
+    void edit(boolean on, boolean animate) {
+        if (on == editOn) return;
+        editOn = on;
+        android.util.Log.i("TitaniumNoir", on ? "editing the home screen" : "done editing the home screen");
+        if (editing != null) editing.cancel();
+        if (!animate || Motion.speed(a) <= 0f) {
+            editK = on ? 1f : 0f;
+            applyEdit();
+            position(position);
+            return;
+        }
+        editing = ValueAnimator.ofFloat(editK, on ? 1f : 0f);
+        editing.setDuration(on ? 380 : 260);
+        editing.setInterpolator(Motion.OUT);
+        editing.addUpdateListener(v -> {
+            editK = (Float) v.getAnimatedValue();
+            applyEdit();
+            position(position);
+        });
+        editing.start();
+    }
+
+    private void applyEdit() {
+        dock.setTranslationY(editK * m.px(140));
+        dock.setAlpha(1f - editK);
+        bar.show(editK);
     }
 
     /** Plays when the home screen comes back after an app: the icons settle in from slightly large. */
@@ -162,6 +283,67 @@ final class Home extends FrameLayout {
             v.setPivotY(docked ? m.icon / 2f : m.iconTop + m.icon / 2f);
         }
         Motion.pop(v, .55f, 460, delay, .6f);
+    }
+
+    /** An item that was just put down flies from where the finger let go into its place and settles there. */
+    void settle(JSONObject o, float fromX, float fromY) {
+        View v = viewOf(o);
+        if (v == null) return;
+        Rect r = rect(o);
+        float dx = fromX - r.exactCenterX(), dy = fromY - r.exactCenterY();
+        boolean tile = v instanceof Tile, docked = o.optInt("p") == Metrics.DOCK;
+        if (tile) {
+            v.setPivotX(m.cellW / 2f);
+            v.setPivotY(docked ? m.icon / 2f : m.iconTop + m.icon / 2f);
+        }
+        float big = tile ? 1.1f : 1.02f;
+        Interpolator spring = Motion.spring(.8f);
+        ValueAnimator fly = ValueAnimator.ofFloat(0f, 1f);
+        fly.setDuration(380);
+        fly.addUpdateListener(x -> {
+            float k = spring.getInterpolation(x.getAnimatedFraction());
+            v.setTranslationX(dx * (1f - k));
+            v.setTranslationY(dy * (1f - k));
+            float s = big + (1f - big) * k;
+            v.setScaleX(s);
+            v.setScaleY(s);
+        });
+        fly.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(android.animation.Animator animation) {
+                v.setTranslationX(0f);
+                v.setTranslationY(0f);
+                v.setScaleX(1f);
+                v.setScaleY(1f);
+            }
+        });
+        v.setTranslationX(dx);
+        v.setTranslationY(dy);
+        fly.start();
+    }
+
+    /** A widget's place or size changed: lays out just that widget again, without making the page over. */
+    void reshape(JSONObject o) {
+        View v = viewOf(o);
+        if (v == null) return;
+        int w = Math.max(1, o.optInt("w")), h = Math.max(1, o.optInt("h"));
+        LayoutParams lp = (LayoutParams) v.getLayoutParams();
+        lp.leftMargin = m.cellLeft(o.optInt("x")) + m.pad;
+        lp.topMargin = m.cellTop(o.optInt("y")) + m.pad;
+        lp.width = w * m.cellW - 2 * m.pad;
+        lp.height = h * m.cellH - 2 * m.pad;
+        v.setLayoutParams(lp);
+        if (v instanceof WidgetBox) a.widgets.size((WidgetBox) v, lp.width, lp.height);
+    }
+
+    /** Where the icon of a view on the home screen really is, in the coordinates of the launcher's own window. */
+    Rect iconOnScreen(View v) {
+        if (v == null || !v.isAttachedToWindow()) return null;
+        int[] at = new int[2], base = new int[2];
+        v.getLocationOnScreen(at);
+        a.root.getLocationOnScreen(base);
+        RectF box = v instanceof Tile ? ((Tile) v).iconBox() : new RectF(0, 0, v.getWidth(), v.getHeight());
+        int x = at[0] - base[0], y = at[1] - base[1];
+        return new Rect(x + Math.round(box.left), y + Math.round(box.top), x + Math.round(box.right), y + Math.round(box.bottom));
     }
 
     /** True if (x, y), in screen coordinates, is on a widget of the page showing. */
@@ -352,29 +534,16 @@ final class Home extends FrameLayout {
 
     void hint(RectF target, int mode) { hint.target(target, mode); }
 
-    void zone(boolean show, boolean hot) { hint.zone(show, hot); }
-
-    boolean inZone(float x, float y) { return hint.zone && hint.area().contains((int) x, (int) y); }
-
-    /** The outline of where a dragged item would land, and the Remove button that appears at the top. */
+    /** The outline of where a dragged item would land. */
     private final class Hint extends View {
-        private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG),
-                words = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final Paint fill = new Paint(Paint.ANTI_ALIAS_FLAG), line = new Paint(Paint.ANTI_ALIAS_FLAG);
         private RectF target;
         private int mode;
-        private boolean zone, hot;
-        /** How far the Remove button has come down: 0 hidden, 1 in place. */
-        private float shown;
-        private ValueAnimator coming;
 
         Hint() {
             super(a);
             line.setStyle(Paint.Style.STROKE);
             line.setStrokeWidth(Math.max(1.5f, m.px(2)));
-            words.setColor(0xFFFFFFFF);
-            words.setTextSize(m.px(20));
-            words.setTextAlign(Paint.Align.CENTER);
-            words.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         }
 
         void target(RectF r, int mode) {
@@ -383,59 +552,13 @@ final class Home extends FrameLayout {
             invalidate();
         }
 
-        void zone(boolean show, boolean hot) {
-            boolean was = zone;
-            zone = show;
-            this.hot = hot;
-            if (show != was) {
-                if (coming != null) coming.cancel();
-                coming = ValueAnimator.ofFloat(shown, show ? 1f : 0f);
-                coming.setDuration(show ? 300 : 170);
-                coming.setInterpolator(show ? Motion.spring(.7f) : Motion.IN);
-                coming.addUpdateListener(v -> {
-                    shown = (Float) v.getAnimatedValue();
-                    invalidate();
-                });
-                coming.start();
-            }
-            invalidate();
-        }
-
-        private int fade(int colour, float k) {
-            return Math.round((colour >>> 24) * Math.max(0f, Math.min(1f, k))) << 24 | (colour & 0xFFFFFF);
-        }
-
-        Rect area() {
-            int w = m.px(270), h = m.px(68), top = Math.max(m.statusBar + m.px(14), m.px(40));
-            return new Rect((m.w - w) / 2, top, (m.w + w) / 2, top + h);
-        }
-
         @Override protected void onDraw(Canvas c) {
-            if (target != null && mode != NONE) {
-                float r = m.px(24);
-                fill.setColor(mode == JOIN ? 0x40D2DEED : mode == FREE ? 0x1CD2DEED : 0x10D2DEED);
-                line.setColor(mode == BAD ? 0x40D2DEED : 0xA0D2DEED);
-                c.drawRoundRect(target, r, r, fill);
-                c.drawRoundRect(target, r, r, line);
-            }
-            if (shown > .01f) {
-                Rect z = area();
-                float r = z.height() / 2f, fade = shown * 1.8f;
-                c.save();
-                c.translate(0, -(1 - shown) * (z.bottom + m.px(10)));
-                fill.setColor(fade(hot ? 0xF03A4558 : 0xD01B232E, fade));
-                line.setColor(fade(hot ? 0xFFD2DEED : 0x884E627B, fade));
-                RectF box = new RectF(z);
-                c.drawRoundRect(box, r, r, fill);
-                c.drawRoundRect(box, r, r, line);
-                float cx = z.left + m.px(58), cy = z.centerY(), k = m.px(9);
-                line.setColor(fade(0xFFEEF3FA, fade));
-                c.drawLine(cx - k, cy - k, cx + k, cy + k, line);
-                c.drawLine(cx - k, cy + k, cx + k, cy - k, line);
-                words.setAlpha(Math.round(255 * Math.max(0f, Math.min(1f, fade))));
-                c.drawText("Remove", z.centerX() + m.px(22), cy + m.px(7), words);
-                c.restore();
-            }
+            if (target == null || mode == NONE) return;
+            float r = m.px(24);
+            fill.setColor(mode == JOIN ? 0x40D2DEED : mode == FREE ? 0x1CD2DEED : 0x10D2DEED);
+            line.setColor(mode == BAD ? 0x40D2DEED : 0xA0D2DEED);
+            c.drawRoundRect(target, r, r, fill);
+            c.drawRoundRect(target, r, r, line);
         }
     }
 }

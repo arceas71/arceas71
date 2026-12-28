@@ -11,6 +11,7 @@ import android.content.IntentFilter;
 import android.content.SharedPreferences;
 import android.content.pm.LauncherApps;
 import android.content.pm.ShortcutInfo;
+import android.graphics.Bitmap;
 import android.graphics.RectF;
 import android.graphics.drawable.Drawable;
 import android.net.Uri;
@@ -24,6 +25,7 @@ import android.provider.AlarmClock;
 import android.provider.Settings;
 import android.util.DisplayMetrics;
 import android.util.Log;
+import android.view.Gravity;
 import android.view.View;
 import android.widget.FrameLayout;
 import android.widget.Toast;
@@ -56,6 +58,7 @@ public class MainActivity extends Activity {
     Metrics metrics;
     Store store;
     Home home;
+    Bin bin;
     Widgets widgets;
     Dnd dnd;
     Menus menus;
@@ -139,6 +142,8 @@ public class MainActivity extends Activity {
         dnd = new Dnd(this, metrics);
         menus = new Menus(this, metrics);
         home = new Home(this, metrics);
+        home.effect(prefs.getInt("effect", Home.FOLD));
+        bin = new Bin(this, metrics);
         drawer = new DrawerView(this, metrics, new DrawerView.Listener() {
             @Override public void launch(Icons.App app, View from) { MainActivity.this.launch(app, from); }
 
@@ -151,6 +156,7 @@ public class MainActivity extends Activity {
         root = new Pager(this, gestures);
         root.addView(home, new FrameLayout.LayoutParams(-1, -1));
         root.addView(drawer, new FrameLayout.LayoutParams(-1, -1));
+        root.addView(bin, new FrameLayout.LayoutParams(-1, bin.strip(), Gravity.TOP));
         root.setOnDragListener(dnd::onDrag);
         setContentView(root);
 
@@ -232,6 +238,7 @@ public class MainActivity extends Activity {
     @Override protected void onStop() {
         widgets.listen(false);
         closeDrawer(false);
+        home.edit(false, false);
         away = true;
         super.onStop();
     }
@@ -251,13 +258,15 @@ public class MainActivity extends Activity {
     @Override protected void onNewIntent(Intent intent) {
         super.onNewIntent(intent);
         Log.i(TAG, "home pressed");
-        menus.close();
+        menus.closeAll();
+        if (home.editing()) home.edit(false);
         if (drawerOpen > 0) closeDrawer(true);
         else home.goTo(0, true);
     }
 
     @Override public void onBackPressed() {
         if (menus.any()) menus.close();
+        else if (home.editing()) home.edit(false);
         else if (drawerOpen > 0) closeDrawer(true);
         else if (home.page() != 0) home.goTo(0, true);
     }
@@ -391,6 +400,24 @@ public class MainActivity extends Activity {
     private int dots = -1;
 
     Icons.App app(String key) { return apps.get(key); }
+
+    /** The titanium icon of the first launcher app of a package, or null while it is still being drawn. */
+    Bitmap iconOf(String pkg) {
+        for (Icons.App x : list) if (x.icon != null && x.name.getPackageName().equals(pkg)) return x.icon;
+        return null;
+    }
+
+    int effect() { return home.effect(); }
+
+    /** How the pages move when they turn. It is kept, and shown at once by turning to the next page and back. */
+    void effect(int effect) {
+        prefs.edit().putInt("effect", effect).apply();
+        home.effect(effect);
+        Log.i(TAG, "page effect " + effect);
+        int page = home.page();
+        home.goTo(page == Metrics.PAGES - 1 ? page - 1 : page + 1, true);
+        ui.postDelayed(() -> home.goTo(page, true), 700);
+    }
 
     List<Icons.App> members(JSONObject folder) {
         List<Icons.App> out = new ArrayList<>();
@@ -534,11 +561,11 @@ public class MainActivity extends Activity {
         }
     }
 
-    void itemMenu(JSONObject o) { menus.item(o); }
+    boolean itemMenu(JSONObject o, boolean lit) { return menus.item(o, lit); }
 
-    void appMenu(String key, View from) { menus.app(key, from); }
+    boolean appMenu(String key, View from, boolean lit) { return menus.app(key, from, lit); }
 
-    void folderAppMenu(JSONObject folder, String key) { menus.folderApp(folder, key); }
+    boolean folderAppMenu(JSONObject folder, String key, View from, boolean lit) { return menus.folderApp(folder, key, from, lit); }
 
     void toast(String s) { Toast.makeText(this, s, Toast.LENGTH_SHORT).show(); }
 
@@ -749,11 +776,15 @@ public class MainActivity extends Activity {
                 return true;
             }
             if (sideways) {
-                home.stop();
+                home.grab();
                 mode = PAGES;
                 from = home.position();
                 Log.i(TAG, swipe + " turns the pages");
                 return true;
+            }
+            if (home.editing()) {
+                Log.i(TAG, swipe + " left alone: the home screen is being edited");
+                return false;
             }
             if (!home.onWidget(x, y)) {
                 if (direction < 0) {
@@ -801,10 +832,16 @@ public class MainActivity extends Activity {
             }
         }
 
+        /** A long press on empty space starts editing the home screen: the tools come up, no menu. */
         @Override public void hold(float x, float y) {
-            if (menus.any() || drawerOpen > 0 || dnd.active()) return;
+            if (menus.any() || drawerOpen > 0 || dnd.active() || home.editing()) return;
             root.performHapticFeedback(android.view.HapticFeedbackConstants.LONG_PRESS);
-            menus.settings();
+            Log.i(TAG, "hold on empty space at " + Math.round(x) + "," + Math.round(y));
+            home.edit(true);
+        }
+
+        @Override public void tap(float x, float y) {
+            if (home.editing()) home.edit(false);
         }
     };
 }

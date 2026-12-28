@@ -72,6 +72,17 @@ drag() { # from-x from-y to-x to-y [picture name]
 hold_swipe() { adb shell input swipe "$1" "$2" "$1" "$2" 1400; sleep 1.8; }
 hold_events() { adb shell input motionevent DOWN "$1" "$2"; sleep 1.4; adb shell input motionevent UP "$1" "$2"; sleep 1.8; }
 
+# Holds the finger on a spot and takes a picture with the finger still down (the Remove button and the menu must be
+# there already), then lets go without moving and takes another (the menu stays, the frame of a widget appears).
+hold_shot() { # x y name-while-holding [name-after]
+  adb shell input motionevent DOWN "$1" "$2"
+  sleep 1.4
+  shot "$3"
+  adb shell input motionevent UP "$1" "$2"
+  sleep 1.8
+  [ -n "$4" ] && shot "$4"
+}
+
 # Backs out of whatever app has the screen until the launcher has it again.
 return_home() {
   local i
@@ -154,6 +165,18 @@ PILL=$((ST + 14 + 34))   # the middle of the Remove button
 say "grid left=$LEFT top=$TOP cell=${CW}x${CH} status=$ST"
 cx() { echo $((LEFT + CW * $1 + CW / 2)); }
 cy() { echo $((TOP + CH * $1 + 70)); }
+# The four tools along the bottom while the home screen is being edited: Widgets, Wallpaper, Icons, Settings.
+DOCKTOP=$(num dockTop)
+BAR_Y=$((DOCKTOP - 34 + 72))
+tool_x() { echo $((18 + 171 * $1 + 85)); }
+# Holds on empty space (the edit bar comes up), takes a picture if given a name, then taps the tool.
+open_tool() { # tool-number [picture-name]
+  adb shell input swipe 580 "$(cy 0)" 580 "$(cy 0)" 1400
+  sleep 1.5
+  [ -n "$2" ] && shot "$2"
+  adb shell input tap "$(tool_x "$1")" "$BAR_Y"
+  sleep 2
+}
 
 shot 01_welcome
 tap "Later"
@@ -174,8 +197,11 @@ if ! at Calendar; then
   key KEYCODE_HOME
 fi
 
-# Press and hold an app, let go without moving: its menu. Both ways of holding.
+# Press and hold an app. With the finger still down the Remove button is there and its menu is open beside it;
+# letting go without moving leaves the menu. Both ways of holding.
 if at Calendar; then
+  hold_shot "$X" "$Y" 05a_holding_app 05b_after_hold
+  key KEYCODE_BACK
   hold_swipe "$X" "$Y"
   shot 06_app_menu_swipe
   key KEYCODE_BACK
@@ -212,14 +238,20 @@ fi
 if at Folder; then
   adb shell input tap "$X" "$Y"; sleep 2
   shot 14_folder_open
-  tap "Rename" && {
+  launcher_log | grep "folder card" > out/folder_card.txt
+  # The name on top of the folder is what is tapped to rename it.
+  if at Folder; then
+    adb shell input tap "$X" "$Y"; sleep 2
     adb shell input keyevent KEYCODE_DEL KEYCODE_DEL KEYCODE_DEL KEYCODE_DEL KEYCODE_DEL KEYCODE_DEL
     adb shell input text Work
     sleep 1.5
     shot 15_renaming
     tap "Save"
     shot 16_renamed
-  }
+  fi
+  key KEYCODE_BACK
+  sleep 1
+  shot 16b_folder_closed
 fi
 
 # A folder that comes with the layout
@@ -278,8 +310,25 @@ fi
 key KEYCODE_HOME
 shot 27_after_home_key
 
-# Settings and the widget setup. Gmail's own setup screen may take over, so back out of it like a user could.
+# A long press on empty space edits the home screen: no menu, four tools along the bottom. A tap on empty space ends it.
 swipe 580 "$(cy 0)" 580 "$(cy 0)" 1400
+shot 26a_edit_mode
+adb shell input tap 580 "$(cy 0)"
+sleep 1.5
+shot 26b_edit_left
+# The Widgets tool opens the usual widget panel: every app with widgets, a picture of each.
+open_tool 0 26c_edit_again
+shot 26d_widget_panel
+adb shell input swipe 360 1300 360 750 300
+sleep 1
+shot 26e_widget_panel_scrolled
+key KEYCODE_BACK
+sleep 1.5
+shot 26f_panel_closed
+launcher_log | grep -E "editing|hold on empty" > out/editing.txt
+
+# Settings, and the widget setup. Gmail's own setup screen may take over, so back out of it like a user could.
+open_tool 3
 shot 28_settings
 if tap "Set up my widgets"; then
   for i in 1 2 3 4 5 6 7 8 9 10; do
@@ -302,14 +351,17 @@ if tap "Set up my widgets"; then
 fi
 adb shell dumpsys appwidget > out/appwidget.txt 2>&1
 
-# A real widget: hold it for its menu, then resize
-hold_events 224 $((TOP + CH))
-shot 33_widget_menu
-if tap "Resize"; then
-  shot 34_widget_resize
-  tap "Done"
-fi
-shot 35_widget_resized
+# A real widget: held, it is picked up with the Remove button at once and no menu; let go, it shows a frame.
+hold_shot 224 $((TOP + CH)) 33_widget_held 33b_widget_frame
+# Drag the dot on the frame's right edge one cell to the right.
+RX=$((LEFT + 3 * CW - 10))
+adb shell input swipe "$RX" $((TOP + CH)) $((RX + CW)) $((TOP + CH)) 400
+sleep 1.5
+shot 34_widget_resized
+launcher_log | grep -E "resize frame|widget resized" > out/resize.txt
+adb shell input tap 600 $((TOP + 3 * CH))
+sleep 1.5
+shot 35_frame_gone
 
 # Open an app, press Home: the same launcher screen comes back, with everything still in place
 if tap "Phone"; then
@@ -346,10 +398,10 @@ launcher_log | grep "new-app dots" > out/dots_before.txt
 # Holds until the launcher says it opened the menu: on a busy emulator now and then a hold comes up empty.
 hold_menu() {
   local before i
-  before=$(launcher_log | grep -c "opening the menu")
+  before=$(launcher_log | grep -c "menu open beside it")
   for i in 1 2 3; do
     hold_events "$1" "$2"
-    [ "$(launcher_log | grep -c "opening the menu")" -gt "$before" ] && return 0
+    [ "$(launcher_log | grep -c "menu open beside it")" -gt "$before" ] && return 0
     say "hold $i did not open the menu"
   done
   return 1
@@ -402,14 +454,12 @@ shot 47_after_notifications
 level_to() { # name
   local before i
   before=$(launcher_log | grep -c "icons ready")
-  swipe 580 "$(cy 0)" 580 "$(cy 0)" 1400
-  if ! at "Icon brightness"; then
-    say "settings did not open, trying once more"
+  open_tool 2 "$2"
+  if ! at "$1"; then
+    say "the brightness sheet did not open, trying once more"
     key KEYCODE_HOME
-    swipe 580 "$(cy 0)" 580 "$(cy 0)" 1400
+    open_tool 2 "$2"
   fi
-  tap "Icon brightness" || return 1
-  [ -n "$2" ] && shot "$2"
   tap "$1" || return 1
   for i in $(seq 1 60); do
     [ "$(launcher_log | grep -c "icons ready")" -gt "$before" ] && break
@@ -476,6 +526,59 @@ frames 68_page_turning 8
 sleep 5
 adb shell input swipe 120 "$(cy 2)" 600 "$(cy 2)" 250
 sleep 5
+
+# The other page effects, chosen in Settings, Page effect. Choosing one shows it at once by turning a page and back.
+effect_to() { # effect-name picture-name
+  adb shell input swipe 580 "$(cy 0)" 580 "$(cy 0)" 1600
+  sleep 4
+  adb shell input tap "$(tool_x 3)" "$BAR_Y"
+  sleep 4
+  tap "Page effect" || return 1
+  sleep 3
+  tap "$1" || return 1
+  frames "$2" 8
+  sleep 8
+}
+effect_to Zoom 68z_zoom_demo
+adb shell input swipe 600 "$(cy 2)" 120 "$(cy 2)" 250
+frames 68z_zoom_turning 8
+sleep 6
+adb shell input swipe 120 "$(cy 2)" 600 "$(cy 2)" 250
+sleep 6
+effect_to Slide 68s_slide_demo
+adb shell input swipe 600 "$(cy 2)" 120 "$(cy 2)" 250
+frames 68s_slide_turning 8
+sleep 6
+adb shell input swipe 120 "$(cy 2)" 600 "$(cy 2)" 250
+sleep 6
+effect_to Fold 68f_fold_demo
+sleep 4
+
+# Editing: hold on empty space and the pages shrink while the tools come up; the Back key puts it away.
+adb shell input swipe 580 "$(cy 0)" 580 "$(cy 0)" 1800 &
+sleep 0.6
+frames 75_edit_opening 6
+wait
+sleep 4
+shot 75_edit_open
+adb shell input keyevent KEYCODE_BACK
+frames 75_edit_closing 4
+sleep 5
+
+# Carry an icon to an empty cell and let go: it flies in from where the finger let go and settles.
+if at Calendar; then
+  CX=$X; CY=$Y; TX=$(cx 4); TY=$(cy 3)
+  adb shell input motionevent DOWN "$CX" "$CY"
+  sleep 1.4
+  for i in 1 2 3 4 5 6; do
+    adb shell input motionevent MOVE $((CX + (TX - CX) * i / 6)) $((CY + (TY - CY) * i / 6))
+  done
+  sleep 1
+  shot 76_carrying
+  adb shell input motionevent UP "$TX" "$TY"
+  frames 76_drop_settle 6
+  sleep 5
+fi
 
 # Open a folder, then close it.
 # (The Google folder is where the layout put it, bottom left. It is found by place, because by now the real

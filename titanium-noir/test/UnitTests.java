@@ -29,6 +29,7 @@ public class UnitTests {
         springs();
         grid();
         widgets();
+        picker();
         System.out.println(checks + " checks, " + failures + " failed");
         System.exit(failures == 0 ? 0 : 1);
     }
@@ -353,5 +354,32 @@ public class UnitTests {
                 check(same || apart, a.key + " and " + b.key + " do not overlap");
             }
         }
+    }
+
+    /** The widget panel's grouping, and how a widget's size and a dragged edge turn into cells. */
+    private static void picker() {
+        List<Pick.Option> all = new ArrayList<>();
+        all.add(new Pick.Option("com.b.app", "Bravo", "Zeta widget", 100, 100, null));
+        all.add(new Pick.Option("com.a.app", "alpha", "Beta", 100, 100, null));
+        all.add(new Pick.Option("com.b.app", "Bravo", "Alpha widget", 100, 100, null));
+        all.add(new Pick.Option("com.a.app", "alpha", "Aardvark", 100, 100, null));
+        List<Pick.Group> groups = Pick.group(all);
+        check(groups.size() == 2, "two apps make two groups");
+        check(groups.get(0).app.equals("alpha") && groups.get(1).app.equals("Bravo"), "apps go A to Z, whatever the case");
+        check(groups.get(0).options.size() == 2 && groups.get(0).options.get(0).label.equals("Aardvark"), "an app's widgets go A to Z");
+        check(groups.get(1).options.get(0).label.equals("Alpha widget"), "the other app's widgets too");
+        check(Pick.group(new ArrayList<>()).isEmpty(), "no widgets, no groups");
+
+        check(Pick.cells(1, 136, 10, 5) == 1, "a tiny widget takes one cell");
+        check(Pick.cells(0, 136, 10, 5) == 1, "no size at all still takes one");
+        check(Pick.cells(250, 136, 10, 5) == 2, "250 px and its margins fit two cells of 136");
+        check(Pick.cells(300, 136, 10, 5) == 3, "300 px needs three");
+        check(Pick.cells(9999, 136, 10, 5) == 5, "never more than the grid is wide");
+
+        check(Pick.snap(0, 40, 136, 1, 5) == 1, "a finger left of the grid stops at the lowest line");
+        check(Pick.snap(176, 40, 136, 0, 5) == 1, "a finger on a line takes that line");
+        check(Pick.snap(400, 40, 136, 0, 5) == 3, "between lines it takes the nearer one");
+        check(Pick.snap(9999, 40, 136, 0, 5) == 5, "far right stops at the last line");
+        check(Pick.snap(300, 40, 136, 3, 2) == 3, "when the limits cross, the lower one wins");
     }
 }

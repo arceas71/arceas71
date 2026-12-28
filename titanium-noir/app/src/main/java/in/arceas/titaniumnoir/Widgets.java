@@ -98,6 +98,17 @@ final class Widgets {
         box.updateAppWidgetSize(null, w, h, w, h);
     }
 
+    /** How many cells of the home grid a widget takes when it is added, as {columns, rows}. */
+    int[] cells(AppWidgetProviderInfo info) {
+        Metrics m = a.metrics;
+        int cols = Pick.cells(info.minWidth, m.cellW, m.pad, Metrics.COLS), rows = Pick.cells(info.minHeight, m.cellH, m.pad, Metrics.ROWS);
+        if (Build.VERSION.SDK_INT >= 31) {
+            if (info.targetCellWidth > 0) cols = Math.min(Metrics.COLS, info.targetCellWidth);
+            if (info.targetCellHeight > 0) rows = Math.min(Metrics.ROWS, info.targetCellHeight);
+        }
+        return new int[]{cols, rows};
+    }
+
     void forget(int id) {
         boxes.remove(id);
         host.deleteAppWidgetId(id);

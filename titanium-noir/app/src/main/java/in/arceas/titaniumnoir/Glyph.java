@@ -10,7 +10,7 @@ import android.view.View;
 /** A few small line pictures, drawn in code so they stay sharp at any size. */
 final class Glyph extends View {
     static final int SEARCH = 0, GEAR = 1, CROSS = 2, PLUS = 3, MINUS = 4,
-            INFO = 5, TRASH = 6, REMOVE = 7, ADD = 8, EDIT = 9, RESIZE = 10, WIDGET = 11, OPEN = 12;
+            INFO = 5, TRASH = 6, REMOVE = 7, ADD = 8, EDIT = 9, RESIZE = 10, WIDGET = 11, OPEN = 12, IMAGE = 13, SUN = 14;
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
@@ -135,6 +135,29 @@ final class Glyph extends View {
                 c.drawLine(x - s * .28f, y + s * .28f, x + s * .28f, y - s * .28f, paint);
                 c.drawLine(x + s * .28f, y - s * .28f, x + s * .28f, y - s * .02f, paint);
                 c.drawLine(x + s * .28f, y - s * .28f, x + s * .02f, y - s * .28f, paint);
+                break;
+            case IMAGE: {
+                paint.setStrokeWidth(s * .08f);
+                box.set(x - s * .38f, y - s * .32f, x + s * .38f, y + s * .32f);
+                c.drawRoundRect(box, s * .08f, s * .08f, paint);
+                path.reset();
+                path.moveTo(x - s * .38f, y + s * .2f);
+                path.lineTo(x - s * .12f, y - s * .06f);
+                path.lineTo(x + s * .06f, y + s * .12f);
+                path.lineTo(x + s * .18f, y);
+                path.lineTo(x + s * .38f, y + s * .2f);
+                c.drawPath(path, paint);
+                c.drawCircle(x + s * .17f, y - s * .15f, s * .05f, paint);
+                break;
+            }
+            case SUN:
+                paint.setStrokeWidth(s * .08f);
+                c.drawCircle(x, y, s * .17f, paint);
+                for (int i = 0; i < 8; i++) {
+                    double a = i * Math.PI / 4;
+                    float cos = (float) Math.cos(a), sin = (float) Math.sin(a);
+                    c.drawLine(x + cos * s * .28f, y + sin * s * .28f, x + cos * s * .4f, y + sin * s * .4f, paint);
+                }
                 break;
             default:
                 c.drawLine(x - s * .26f, y, x + s * .26f, y, paint);

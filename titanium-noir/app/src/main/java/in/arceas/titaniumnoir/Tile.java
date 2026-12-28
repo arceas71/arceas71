@@ -188,7 +188,7 @@ final class Tile extends View {
         float target = down ? .9f : 1f;
         if (target != goal) {
             goal = target;
-            springy.start(pressed, target, 0f, down ? 900f : 380f, down ? 1f : .42f, v -> {
+            springy.start(pressed, target, 0f, down ? 900f : 420f, down ? 1f : .72f, v -> {
                 pressed = v;
                 invalidate();
             }, null);

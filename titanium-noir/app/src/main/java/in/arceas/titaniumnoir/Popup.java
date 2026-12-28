@@ -35,7 +35,9 @@ final class Popup extends FrameLayout {
     private Rect anchor;
     private ImageView held;
     private ValueAnimator entry, lift;
-    private boolean placed, gone, below = true;
+    private boolean placed, gone, stand, below = true;
+    /** Whether the held app goes back to being visible when the card goes (it does not when it is picked up instead). */
+    private boolean restore = true;
 
     /**
      * @param from     the view that was held, to show lit beside the card, or null
@@ -129,32 +131,46 @@ final class Popup extends FrameLayout {
 
     // ------------------------------------------------------------------ showing
 
-    void show(ViewGroup parent) {
+    void show(ViewGroup parent) { show(parent, true); }
+
+    /**
+     * @param lit true to show the held app lit beside the card at once. When the finger is still down the system's
+     *            own picture of the app is there instead, and this waits for {@link #lit()}.
+     */
+    void show(ViewGroup parent, boolean lit) {
         int[] origin = new int[2];
         parent.getLocationOnScreen(origin);
-        Bitmap picture = null;
         if (original != null && original.isAttachedToWindow() && original.getWidth() > 0 && original.getHeight() > 0) {
             int[] at = new int[2];
             original.getLocationOnScreen(at);
             anchor = new Rect(at[0] - origin[0], at[1] - origin[1],
                     at[0] - origin[0] + original.getWidth(), at[1] - origin[1] + original.getHeight());
-            picture = original instanceof Tile ? ((Tile) original).picture() : snapshot(original);
+            stand = true;
         } else if (fallback != null) {
             anchor = new Rect(fallback);
         }
         parent.addView(this, new LayoutParams(-1, -1));
-        if (picture != null) {
-            held = new ImageView(getContext());
-            held.setImageBitmap(picture);
-            held.setScaleType(ImageView.ScaleType.FIT_XY);
-            LayoutParams lp = new LayoutParams(anchor.width(), anchor.height());
-            lp.leftMargin = anchor.left;
-            lp.topMargin = anchor.top;
-            addView(held, lp);
-            original.setVisibility(INVISIBLE); // the lit copy stands in for it
-        }
         scrim.setAlpha(0f);
         scrim.animate().alpha(1f).setDuration(170).start();
+        if (lit) lit();
+    }
+
+    /** The finger has gone up: the held app is shown lit where it was, standing in for the picture that followed the finger. */
+    void lit() {
+        if (!stand || held != null || gone || anchor == null) return;
+        Bitmap picture = original instanceof Tile ? ((Tile) original).picture() : snapshot(original);
+        held = new ImageView(getContext());
+        held.setImageBitmap(picture);
+        held.setScaleType(ImageView.ScaleType.FIT_XY);
+        LayoutParams lp = new LayoutParams(anchor.width(), anchor.height());
+        lp.leftMargin = anchor.left;
+        lp.topMargin = anchor.top;
+        addView(held, lp);
+        original.setVisibility(INVISIBLE); // the lit copy stands in for it
+        if (placed) { // the card is already out: the picture that followed the finger was this big, so no new rise
+            held.setScaleX(1.09f);
+            held.setScaleY(1.09f);
+        }
     }
 
     private static Bitmap snapshot(View v) {
@@ -163,9 +179,13 @@ final class Popup extends FrameLayout {
         return b;
     }
 
-    void dismiss() {
+    void dismiss() { dismiss(true); }
+
+    /** @param restore false when the held app is being carried off, so it must stay out of sight where it was */
+    void dismiss(boolean restore) {
         if (gone) return;
         gone = true;
+        this.restore = restore;
         if (closed != null) closed.run();
         if (entry != null) entry.cancel();
         if (lift != null) lift.cancel();
@@ -177,7 +197,7 @@ final class Popup extends FrameLayout {
     }
 
     private void finish() {
-        if (original != null) original.setVisibility(VISIBLE);
+        if (original != null && restore) original.setVisibility(VISIBLE);
         ViewGroup p = (ViewGroup) getParent();
         if (p != null) p.removeView(this);
     }
@@ -223,16 +243,20 @@ final class Popup extends FrameLayout {
             row.animate().alpha(1f).translationY(0f).setStartDelay(50 + order * 30L).setDuration(240)
                     .setInterpolator(Motion.OUT).start();
         }
-        if (held != null) {
-            Interpolator spring = Motion.spring(.6f);
-            lift = ValueAnimator.ofFloat(0f, 1f);
-            lift.setDuration(340);
-            lift.addUpdateListener(v -> {
-                float k = 1f + .09f * spring.getInterpolation(v.getAnimatedFraction());
-                held.setScaleX(k);
-                held.setScaleY(k);
-            });
-            lift.start();
-        }
+        if (held != null) lift();
+    }
+
+    /** The lit app rises a little. */
+    private void lift() {
+        if (held == null || gone) return;
+        Interpolator spring = Motion.spring(.6f);
+        lift = ValueAnimator.ofFloat(0f, 1f);
+        lift.setDuration(340);
+        lift.addUpdateListener(v -> {
+            float k = 1f + .09f * spring.getInterpolation(v.getAnimatedFraction());
+            held.setScaleX(k);
+            held.setScaleY(k);
+        });
+        lift.start();
     }
 }

@@ -19,7 +19,9 @@ import org.json.JSONObject;
 
 /**
  * Picking things up and putting them down: items already on the home screen, apps from the drawer
- * and apps from an open folder. Letting go without moving opens the item's menu instead.
+ * and apps from an open folder. The moment something is picked up the Remove button comes down and, for an
+ * app, its menu opens beside it. Moving the finger carries the thing off and the menu goes away; letting go
+ * without moving leaves the menu there (or, for a widget, shows the frame to resize it).
  */
 final class Dnd {
     static final int HOME = 0, DRAWER = 1, FOLDER = 2;
@@ -37,13 +39,15 @@ final class Dnd {
     private final Handler handler = new Handler(Looper.getMainLooper());
     private final Paint paint = new Paint(Paint.FILTER_BITMAP_FLAG | Paint.ANTI_ALIAS_FLAG);
     private final int slop;
-    private boolean active, moved, haveOrigin;
+    private boolean active, moved, haveOrigin, menuUp, placed;
     private int source, w, h, flip;
     private JSONObject item, folder, landed;
     /** The view that was held, so its menu can open beside it. */
     private View held;
     private String key;
     private float originX, originY;
+    /** From the finger to the middle of the picture that is carried, and where that middle was when it was let go. */
+    private float offX, offY, dropX, dropY;
 
     private final Runnable flipper = new Runnable() {
         @Override public void run() {
@@ -74,13 +78,12 @@ final class Dnd {
         key = null;
         w = Math.max(1, o.optInt("w"));
         h = Math.max(1, o.optInt("h"));
-        Bitmap picture;
         if (v instanceof Tile) {
-            picture = ((Tile) v).lift();
-            start(v, picture, Math.round(m.icon * 1.1f), Math.round(m.icon * 1.1f));
+            carry((Tile) v);
         } else {
-            picture = snapshot(v);
-            start(v, picture, picture.getWidth(), picture.getHeight());
+            Bitmap picture = snapshot(v);
+            float[] at = finger(v);
+            start(v, picture, picture.getWidth(), picture.getHeight(), at[0], at[1]);
         }
     }
 
@@ -92,7 +95,7 @@ final class Dnd {
         folder = null;
         key = app.key;
         w = h = 1;
-        start(tile, tile.lift(), Math.round(m.icon * 1.1f), Math.round(m.icon * 1.1f));
+        carry(tile);
     }
 
     /** Picks up an app from an open folder. */
@@ -103,18 +106,45 @@ final class Dnd {
         folder = from;
         key = app.key;
         w = h = 1;
-        start(tile, tile.lift(), Math.round(m.icon * 1.1f), Math.round(m.icon * 1.1f));
+        carry(tile);
     }
 
-    private void start(View view, Bitmap picture, int pw, int ph) {
+    /**
+     * An icon is picked up a little bigger, right where it was and growing out of its own middle, with the
+     * finger keeping the same place on it: it does not jump to the finger.
+     */
+    private void carry(Tile tile) {
+        int size = Math.round(m.icon * 1.1f);
+        RectF box = tile.iconBox();
+        float[] at = finger(tile);
+        float grow = (size - box.width()) / 2f;
+        start(tile, tile.lift(), size, size, at[0] - box.left + grow, at[1] - box.top + grow);
+    }
+
+    /** Where the finger is, in the coordinates of a view. */
+    private float[] finger(View v) {
+        int[] at = new int[2], base = new int[2];
+        v.getLocationOnScreen(at);
+        a.root.getLocationOnScreen(base);
+        return new float[]{a.root.touchX() - (at[0] - base[0]), a.root.touchY() - (at[1] - base[1])};
+    }
+
+    /**
+     * @param tx where the finger is on the picture that is carried, in its pixels
+     */
+    private void start(View view, Bitmap picture, int pw, int ph, float tx, float ty) {
         held = view;
         moved = false;
         haveOrigin = false;
+        menuUp = false;
+        placed = false;
         flip = 0;
+        offX = pw / 2f - tx;
+        offY = ph / 2f - ty;
         View.DragShadowBuilder shadow = new View.DragShadowBuilder(view) {
             @Override public void onProvideShadowMetrics(Point size, Point touch) {
                 size.set(pw, ph);
-                touch.set(pw / 2, ph / 2);
+                touch.set(Math.round(tx), Math.round(ty));
             }
 
             @Override public void onDrawShadow(Canvas c) {
@@ -129,7 +159,7 @@ final class Dnd {
             // A long press that has run its course should still open the menu, not do nothing.
             active = false;
             Log.i(TAG, "drag could not start, opening the menu");
-            if (a.root.hasWindowFocus()) menu();
+            menu(true);
             item = null;
             folder = null;
             key = null;
@@ -137,8 +167,12 @@ final class Dnd {
             return;
         }
         view.performHapticFeedback(HapticFeedbackConstants.LONG_PRESS);
-        // The Remove button waits until the finger really moves (see over): a hold that only wants the menu never shows it.
         if (source == HOME) a.home.lift(item);
+        a.home.edit(false);
+        // The Remove button comes down at once, and an app's menu opens beside it while the finger is still down.
+        if (source != DRAWER) a.bin.show(true, false);
+        menuUp = menu(false);
+        Log.i(TAG, "picked up" + (menuUp ? ", menu open beside it" : ""));
     }
 
     private static Bitmap snapshot(View v) {
@@ -161,7 +195,7 @@ final class Dnd {
                 return true;
             case DragEvent.ACTION_DRAG_EXITED:
                 a.home.hint(null, Home.NONE);
-                a.home.zone(source != DRAWER, false);
+                a.bin.show(source != DRAWER, false);
                 stopFlip();
                 return true;
             case DragEvent.ACTION_DROP:
@@ -186,11 +220,13 @@ final class Dnd {
         if (!moved && Math.hypot(x - originX, y - originY) > slop) {
             moved = true;
             Log.i(TAG, "drag moved");
+            a.menus.carry(); // the card that opened at the hold goes: the thing is in the hand now
             if (source == DRAWER) a.closeDrawer(true);
+            if (source == FOLDER) a.menus.closeFolder(true);
         }
         if (!moved) return;
         Target t = target(x, y);
-        a.home.zone(source != DRAWER, t.kind == REMOVE);
+        a.bin.show(source != DRAWER, t.kind == REMOVE);
         a.home.hint(t.rect, t.kind == FREE ? Home.FREE : t.kind == JOIN ? Home.JOIN : t.kind == BAD ? Home.BAD : Home.NONE);
         int dir = x < m.px(34) ? -1 : x > m.w - m.px(34) ? 1 : 0;
         if (dir != flip) {
@@ -205,27 +241,32 @@ final class Dnd {
         flip = 0;
     }
 
-    /** Where a drop at this point would land, and what would happen there. */
+    /**
+     * Where a drop with the finger at (x, y) would land, and what would happen there. The place is that of the
+     * middle of the picture being carried, which is not always where the finger is.
+     */
     private Target target(float x, float y) {
         Target t = new Target();
-        if (source != DRAWER && a.home.inZone(x, y)) {
+        float mx = x + offX, my = y + offY;
+        if (source != DRAWER && (a.bin.hit(x, y) || a.bin.hit(mx, my))) {
             t.kind = REMOVE;
             return t;
         }
         boolean single = w == 1 && h == 1;
         int cx, cy, page;
-        if (single && y > m.dotsY) {
+        if (single && my > m.dotsY) {
             page = Metrics.DOCK;
             cy = 0;
-            cx = clamp((int) Math.floor((x - m.left) / (float) m.cellW), 0, Metrics.COLS - 1);
+            cx = clamp((int) Math.floor((mx - m.left) / (float) m.cellW), 0, Metrics.COLS - 1);
         } else {
             page = a.home.page();
             if (single) {
-                cx = (int) Math.floor((x - m.left) / (float) m.cellW);
-                cy = (int) Math.floor((y - m.top) / (float) m.cellH);
+                // the cell whose icon is nearest to the middle of the carried one
+                cx = (int) Math.floor((mx - m.left) / (float) m.cellW);
+                cy = Math.round((my - m.top - m.iconTop - m.icon / 2f) / (float) m.cellH);
             } else {
-                cx = Math.round((x - w * m.cellW / 2f - m.left) / m.cellW);
-                cy = Math.round((y - h * m.cellH / 2f - m.top) / m.cellH);
+                cx = Math.round((mx - w * m.cellW / 2f - m.left) / m.cellW);
+                cy = Math.round((my - h * m.cellH / 2f - m.top) / m.cellH);
             }
             cx = clamp(cx, 0, Metrics.COLS - w);
             cy = clamp(cy, 0, Metrics.ROWS - h);
@@ -263,20 +304,30 @@ final class Dnd {
         if (!moved && haveOrigin && Math.hypot(x - originX, y - originY) > slop) moved = true;
         Log.i(TAG, "drop at " + Math.round(x) + "," + Math.round(y) + (moved ? " after moving" : " without moving"));
         if (!moved) return;
+        dropX = x + offX;
+        dropY = y + offY;
         Target t = target(x, y);
         if (t.kind == REMOVE) remove();
         else if (t.kind == FREE) place(t);
         else if (t.kind == JOIN) join(t);
     }
 
-    private void menu() {
-        if (source == HOME) a.itemMenu(item);
-        else if (source == DRAWER) a.appMenu(key, held);
-        else a.folderAppMenu(folder, key);
+    /**
+     * Opens the card for what is held: an app or folder gets its menu, a widget, the clock and the search bar
+     * have none. Returns whether a card was opened.
+     *
+     * @param lit whether to show the held thing lit beside the card, which is for when the finger is already up
+     */
+    private boolean menu(boolean lit) {
+        if (!a.root.hasWindowFocus()) return false;
+        if (source == HOME) return a.itemMenu(item, lit);
+        if (source == DRAWER) return a.appMenu(key, held, lit);
+        return a.folderAppMenu(folder, key, held, lit);
     }
 
     private void place(Target t) {
         Store s = a.store;
+        placed = true;
         if (source == HOME) {
             Store.set(item, "p", t.page);
             Store.set(item, "x", t.x);
@@ -330,17 +381,26 @@ final class Dnd {
         stopFlip();
         active = false;
         a.home.hint(null, Home.NONE);
-        a.home.zone(false, false);
+        a.bin.show(false, false);
         a.home.lift(null);
-        // Nothing changed when the item was only held, so its view stays: the menu opens beside it.
+        // Nothing changed when the item was only held, so its view stays.
         if (moved) a.home.rebuild();
-        if (landed != null) a.home.pop(landed);
+        if (landed != null) {
+            if (placed) a.home.settle(landed, dropX, dropY);
+            else a.home.pop(landed);
+        }
         landed = null;
-        Log.i(TAG, "drag ended" + (moved ? "" : ", opening the menu"));
-        if (!moved && a.root.hasWindowFocus()) menu();
+        Log.i(TAG, "drag ended" + (moved ? "" : menuUp ? ", the menu stays" : ""));
+        if (!moved && a.root.hasWindowFocus()) {
+            if (menuUp) a.menus.lit(); // the finger is up: the held app is shown lit beside its menu
+            else if (source == HOME && Store.is(item, "widget")) a.menus.resizer(item);
+            else if (source == HOME && !Store.is(item, "clock") && !Store.is(item, "search")) menu(true);
+        }
         item = null;
         folder = null;
         key = null;
         held = null;
+        menuUp = false;
+        placed = false;
     }
 }
