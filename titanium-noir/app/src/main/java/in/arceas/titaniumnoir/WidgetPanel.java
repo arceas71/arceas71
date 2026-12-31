@@ -48,22 +48,19 @@ final class WidgetPanel extends FrameLayout {
         setOnClickListener(v -> dismiss());
 
         scrim = new View(a);
-        scrim.setBackgroundColor(0xB0000000);
+        scrim.setBackgroundColor(Ui.alpha(Ui.night, .74f));
         addView(scrim, new LayoutParams(-1, -1));
 
         panel = new LinearLayout(a);
         panel.setOrientation(LinearLayout.VERTICAL);
         panel.setClickable(true);
-        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{0xFA2A3340, 0xFA111823, 0xFA070A12});
-        float r = m.px(38);
-        g.setCornerRadii(new float[]{r, r, r, r, 0, 0, 0, 0});
-        g.setStroke(Math.max(1, m.px(1.5f)), 0x884E627B);
-        panel.setBackground(g);
+        panel.setBackground(Ui.glassTop(m.px(40)));
+        panel.setElevation(m.px(20));
         addView(panel, new LayoutParams(-1, height, Gravity.BOTTOM));
 
         View handle = new View(a);
         GradientDrawable pill = new GradientDrawable();
-        pill.setColor(0x66D2DEED);
+        pill.setColor(Ui.alpha(Ui.soft, .4f));
         pill.setCornerRadius(m.px(4));
         handle.setBackground(pill);
         LinearLayout.LayoutParams hp = new LinearLayout.LayoutParams(m.px(64), m.px(6));
@@ -71,10 +68,10 @@ final class WidgetPanel extends FrameLayout {
         hp.topMargin = m.px(16);
         panel.addView(handle, hp);
 
-        TextView title = text("Widgets", 27, 0xFFF2F6FC, true);
+        TextView title = text("Widgets", 28, Ui.TEXT, true);
         title.setPadding(m.px(30), m.px(18), m.px(30), 0);
         panel.addView(title);
-        TextView hint = text("Tap a widget to add it to this page", 16, 0xFF8B9BAF, false);
+        TextView hint = text("Tap a widget to add it to this page", 16, Ui.dim, false);
         hint.setPadding(m.px(30), m.px(4), m.px(30), m.px(10));
         panel.addView(hint);
 
@@ -120,14 +117,14 @@ final class WidgetPanel extends FrameLayout {
             }
         }
         head.addView(icon, new LinearLayout.LayoutParams(m.px(42), m.px(42)));
-        TextView name = text(group.app, 20, 0xFFEEF3FA, true);
+        TextView name = text(group.app, 20, Ui.TEXT, true);
         name.setSingleLine();
         name.setEllipsize(TextUtils.TruncateAt.END);
         LinearLayout.LayoutParams np = new LinearLayout.LayoutParams(0, -2, 1);
         np.leftMargin = m.px(16);
         head.addView(name, np);
         int n = group.options.size();
-        head.addView(text(n == 1 ? "1 widget" : n + " widgets", 15, 0xFF8B9BAF, false));
+        head.addView(text(n == 1 ? "1 widget" : n + " widgets", 15, Ui.dim, false));
         block.addView(head);
 
         HorizontalScrollView row = new HorizontalScrollView(getContext());
@@ -150,10 +147,7 @@ final class WidgetPanel extends FrameLayout {
         card.setPadding(m.px(6), 0, m.px(6), 0);
 
         FrameLayout frame = new FrameLayout(getContext());
-        GradientDrawable well = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0x55222B38, 0x55090D16});
-        well.setCornerRadius(m.px(24));
-        well.setStroke(Math.max(1, m.px(1.2f)), 0x664E627B);
-        frame.setBackground(well);
+        frame.setBackground(Ui.well(m, 24, false));
         ImageView picture = new ImageView(getContext());
         picture.setScaleType(ImageView.ScaleType.FIT_CENTER);
         picture.setPadding(m.px(12), m.px(12), m.px(12), m.px(12));
@@ -176,12 +170,12 @@ final class WidgetPanel extends FrameLayout {
             // the panel is already gone
         }
 
-        TextView label = text(o.label, 16, 0xFFEEF3FA, false);
+        TextView label = text(o.label, 16, Ui.TEXT, false);
         label.setSingleLine();
         label.setEllipsize(TextUtils.TruncateAt.END);
         label.setPadding(m.px(6), m.px(10), m.px(6), 0);
         card.addView(label, new LinearLayout.LayoutParams(m.px(212), -2));
-        TextView size = text(cells[0] + " \u00D7 " + cells[1], 14, 0xFF8B9BAF, false);
+        TextView size = text(cells[0] + " \u00D7 " + cells[1], 14, Ui.dim, false);
         size.setPadding(m.px(6), m.px(2), m.px(6), m.px(4));
         card.addView(size);
 

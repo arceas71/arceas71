@@ -5,10 +5,7 @@ import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
 import android.graphics.Rect;
-import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
-import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.StateListDrawable;
 import android.text.TextUtils;
 import android.util.Log;
 import android.util.TypedValue;
@@ -54,19 +51,17 @@ final class Popup extends FrameLayout {
         setOnClickListener(v -> dismiss());
 
         scrim = new View(c);
-        scrim.setBackgroundColor(0x7006080F);
+        scrim.setBackgroundColor(Ui.alpha(Ui.night, .55f));
         addView(scrim, new LayoutParams(-1, -1));
 
         card = new LinearLayout(c);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setClickable(true);
-        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFC283241, 0xFC0C111B});
-        g.setCornerRadius(m.px(30));
-        g.setStroke(Math.max(1, m.px(1.5f)), 0x704E627B);
-        card.setBackground(g);
+        card.setBackground(Ui.glass(m.px(32)));
+        card.setElevation(m.px(20));
         card.setClipToOutline(true);
-        card.setPadding(0, m.px(8), 0, m.px(8));
-        card.setMinimumWidth(m.px(340));
+        card.setPadding(0, m.px(10), 0, m.px(10));
+        card.setMinimumWidth(m.px(350));
         addView(card, new LayoutParams(-2, -2));
     }
 
@@ -75,9 +70,10 @@ final class Popup extends FrameLayout {
     /** A choice: a small picture, then its name. A picture of its own wins over the line drawing. */
     Popup row(int glyph, Drawable picture, String label, Runnable action) {
         Context c = getContext();
+        boolean danger = glyph == Glyph.TRASH && picture == null;
         LinearLayout r = new LinearLayout(c);
         r.setGravity(Gravity.CENTER_VERTICAL);
-        r.setPadding(m.px(26), 0, m.px(30), 0);
+        r.setPadding(m.px(28), 0, m.px(32), 0);
         View pic;
         if (picture != null) {
             ImageView v = new ImageView(c);
@@ -85,28 +81,25 @@ final class Popup extends FrameLayout {
             v.setScaleType(ImageView.ScaleType.FIT_CENTER);
             pic = v;
         } else {
-            pic = new Glyph(c, glyph, 0xFFD2DEED);
+            pic = new Glyph(c, glyph, danger ? Ui.DANGER : Ui.accent);
         }
-        r.addView(pic, new LinearLayout.LayoutParams(m.px(32), m.px(32)));
+        r.addView(pic, new LinearLayout.LayoutParams(m.px(34), m.px(34)));
         TextView t = new TextView(c);
         t.setText(label);
         t.setTextSize(TypedValue.COMPLEX_UNIT_PX, m.px(20));
-        t.setTextColor(0xFFEEF3FA);
+        t.setTextColor(danger ? Ui.DANGER : Ui.TEXT);
         t.setSingleLine();
         t.setEllipsize(TextUtils.TruncateAt.END);
         t.setMaxWidth(m.px(330)); // a long name is cut short, it does not stretch the card
         LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-2, -2);
-        tp.leftMargin = m.px(18);
+        tp.leftMargin = m.px(20);
         r.addView(t, tp);
         r.setOnClickListener(v -> {
             dismiss();
             if (action != null) action.run();
         });
-        StateListDrawable press = new StateListDrawable();
-        press.addState(new int[]{android.R.attr.state_pressed}, new ColorDrawable(0x26D2DEED));
-        press.addState(new int[]{}, new ColorDrawable(0));
-        r.setBackground(press);
-        card.addView(r, new LinearLayout.LayoutParams(-1, m.px(64)));
+        r.setBackground(Ui.press(m, 20));
+        card.addView(r, new LinearLayout.LayoutParams(-1, m.px(66)));
         return this;
     }
 
@@ -122,9 +115,9 @@ final class Popup extends FrameLayout {
                         Math.max(1, m.px(1)));
             }
         };
-        v.setBackgroundColor(0x334E627B);
+        v.setBackgroundColor(Ui.alpha(Ui.accent, .16f));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Math.max(1, m.px(1)));
-        lp.setMargins(m.px(22), m.px(4), m.px(22), m.px(4));
+        lp.setMargins(m.px(24), m.px(5), m.px(24), m.px(5));
         card.addView(v, lp);
         return this;
     }

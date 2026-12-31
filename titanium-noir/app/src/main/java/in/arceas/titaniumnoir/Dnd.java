@@ -46,6 +46,9 @@ final class Dnd {
     private View held;
     private String key;
     private float originX, originY;
+    /** What the last drag event was over, so a tick comes when it changes. */
+    private int lastKind;
+    private float lastLeft, lastTop;
     /** From the finger to the middle of the picture that is carried, and where that middle was when it was let go. */
     private float offX, offY, dropX, dropY;
 
@@ -226,6 +229,11 @@ final class Dnd {
         }
         if (!moved) return;
         Target t = target(x, y);
+        float left = t.rect == null ? -1 : t.rect.left, top = t.rect == null ? -1 : t.rect.top;
+        if (t.kind != Home.NONE && t.kind != BAD && (t.kind != lastKind || left != lastLeft || top != lastTop)) Ui.tick(a.root); // a new place to land
+        lastKind = t.kind;
+        lastLeft = left;
+        lastTop = top;
         a.bin.show(source != DRAWER, t.kind == REMOVE);
         a.home.hint(t.rect, t.kind == FREE ? Home.FREE : t.kind == JOIN ? Home.JOIN : t.kind == BAD ? Home.BAD : Home.NONE);
         int dir = x < m.px(34) ? -1 : x > m.w - m.px(34) ? 1 : 0;
@@ -307,6 +315,7 @@ final class Dnd {
         dropX = x + offX;
         dropY = y + offY;
         Target t = target(x, y);
+        if (t.kind != Home.NONE && t.kind != BAD) Ui.confirm(a.root);
         if (t.kind == REMOVE) remove();
         else if (t.kind == FREE) place(t);
         else if (t.kind == JOIN) join(t);

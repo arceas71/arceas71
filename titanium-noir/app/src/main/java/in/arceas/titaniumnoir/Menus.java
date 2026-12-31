@@ -2,8 +2,16 @@ package in.arceas.titaniumnoir;
 
 import android.appwidget.AppWidgetProviderInfo;
 import android.content.pm.ShortcutInfo;
+import android.graphics.Bitmap;
+import android.graphics.Canvas;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
+import android.graphics.Path;
 import android.graphics.Rect;
+import android.graphics.RectF;
+import android.graphics.Shader;
 import android.view.View;
+import android.widget.ImageView;
 import java.util.List;
 import org.json.JSONObject;
 
@@ -217,33 +225,84 @@ final class Menus {
     // ------------------------------------------------------------------ settings and first run
 
     void settings() {
-        show(open(null, 540).title("Titanium Noir")
-                .row("Set up my widgets", a::beginSetup)
-                .row("Icon brightness", this::brightness)
-                .row("Page effect", this::effects)
-                .row("Make this my home app", a::becomeHome)
-                .row("Wallpaper", a::wallpaper)
-                .row("Redraw icons", a::redraw));
+        show(open(null, 580).title("Titanium Noir")
+                .row(Glyph.WIDGET, "Set up my widgets", a::beginSetup)
+                .row(Glyph.PALETTE, "Icon style", this::iconStyle)
+                .row(Glyph.DROP, "Accent colour", this::accents)
+                .row(Glyph.SWIPE, "Page effect", this::effects)
+                .row(Glyph.HOME, "Make this my home app", a::becomeHome)
+                .row(Glyph.IMAGE, "Wallpaper", a::wallpaper)
+                .row(Glyph.REFRESH, "Redraw icons", a::redraw));
     }
 
-    /** How bright the icons are: the first look, one in between, or the brightest. */
-    void brightness() {
-        String[] names = {"Deep", "Balanced", "Bright"};
-        Sheet s = open(null, 540).title("Icon brightness");
-        for (int i = 0; i < names.length; i++) {
-            int level = i;
-            s.row(names[i] + (level == a.level() ? "  (now)" : ""), () -> a.level(level));
-        }
+    /** How the icons look: the coloured anodized plates, polished titanium, darker ones, or the apps' own colours. */
+    void iconStyle() {
+        int[] order = {Render.ANODIZED, Render.BRIGHT, Render.BALANCED, Render.DEEP, Render.ORIGINAL};
+        String[] names = {"Anodized", "Titanium", "Smoky", "Obsidian", "Original"};
+        int now = 0;
+        for (int i = 0; i < order.length; i++) if (order[i] == a.level()) now = i;
+        Sheet s = open(null, 680).title("Icon style");
+        ImageView[] pictures = s.strip(names, now, i -> a.level(order[i]));
+        preview(pictures, order);
+        show(s);
+    }
+
+    /** Draws a made-up app in each style, away from the screen's thread, and puts the pictures in as they are ready. */
+    private void preview(ImageView[] pictures, int[] levels) {
+        Thread t = new Thread(() -> {
+            int[][] art = sample();
+            for (int i = 0; i < pictures.length; i++) {
+                Bitmap b = Bitmap.createBitmap(Render.tile(Icons.SIZE, art[0], art[1], levels[i]), Icons.SIZE, Icons.SIZE,
+                        Bitmap.Config.ARGB_8888);
+                ImageView v = pictures[i];
+                v.post(() -> v.setImageBitmap(b));
+            }
+        }, "style-preview");
+        t.setDaemon(true);
+        t.start();
+    }
+
+    /** A blue app with a white speech bubble: its whole picture, and the bubble alone. */
+    private static int[][] sample() {
+        int n = Icons.SIZE;
+        Bitmap back = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888), front = Bitmap.createBitmap(n, n, Bitmap.Config.ARGB_8888);
+        Canvas b = new Canvas(back), f = new Canvas(front);
+        Paint p = new Paint(Paint.ANTI_ALIAS_FLAG);
+        p.setShader(new LinearGradient(0, 0, n, n, 0xFF4D92FF, 0xFF2250D4, Shader.TileMode.CLAMP));
+        b.drawRect(0, 0, n, n, p);
+        p.setShader(null);
+        p.setColor(0xFFFFFFFF);
+        RectF bubble = new RectF(n * .3f, n * .32f, n * .7f, n * .62f);
+        Path tail = new Path();
+        tail.moveTo(n * .38f, n * .58f);
+        tail.lineTo(n * .36f, n * .72f);
+        tail.lineTo(n * .5f, n * .6f);
+        tail.close();
+        f.drawRoundRect(bubble, n * .09f, n * .09f, p);
+        f.drawPath(tail, p);
+        b.drawBitmap(front, 0, 0, null);
+        int[] art = new int[n * n], fg = new int[n * n];
+        back.getPixels(art, 0, n, 0, 0, n, n);
+        front.getPixels(fg, 0, n, 0, 0, n, n);
+        return new int[][]{art, fg};
+    }
+
+    /** The colour the menus, the dots and the highlights are drawn in. The launcher starts again to use it. */
+    private void accents() {
+        Sheet s = open(null, 680).title("Accent colour");
+        s.swatches(Ui.HUES, Ui.NAMES, Ui.theme, a::accent);
         show(s);
     }
 
     /** How the pages move when they turn. */
     private void effects() {
-        String[] names = {"Fold", "Slide", "Zoom"};
-        Sheet s = open(null, 540).title("Page effect");
+        String[] names = {"Cascade", "Fold", "Slide", "Zoom"};
+        String[] notes = {"Each row follows a beat behind", "Pages fold at the seam", "Plain and quick", "Pages shrink and fade"};
+        int[] values = {Home.CASCADE, Home.FOLD, Home.SLIDE, Home.ZOOM};
+        Sheet s = open(null, 600).title("Page effect");
         for (int i = 0; i < names.length; i++) {
-            int effect = i;
-            s.row(names[i] + (effect == a.effect() ? "  (now)" : ""), () -> a.effect(effect));
+            int effect = values[i];
+            s.choice(names[i], notes[i], effect == a.effect(), () -> a.effect(effect));
         }
         show(s);
     }

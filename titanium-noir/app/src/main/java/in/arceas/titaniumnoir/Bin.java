@@ -95,12 +95,19 @@ final class Bin extends View {
         c.translate(0, -(1 - shown) * (z.bottom + m.px(10)));
         c.scale(grow, grow, z.centerX(), z.centerY());
         box.set(z);
-        fill.setColor(fade(mix(0xE61B232E, 0xF03A4558, lit), k));
-        line.setColor(fade(mix(0x994E627B, 0xFFD2DEED, lit), k));
+        fill.setColor(fade(mix(Ui.alpha(Ui.glassMid, .94f), Ui.alpha(mix(Ui.glassMid, Ui.DANGER, .5f), .97f), lit), k));
         c.drawRoundRect(box, r, r, fill);
+        float stroke = line.getStrokeWidth();
+        if (lit > .01f) { // a soft red glow round the button while something is over it
+            line.setStrokeWidth(stroke * 5);
+            line.setColor(fade(Ui.alpha(Ui.DANGER, .22f * lit), k));
+            c.drawRoundRect(box, r, r, line);
+            line.setStrokeWidth(stroke);
+        }
+        line.setColor(fade(mix(Ui.alpha(Ui.accent, .6f), Ui.DANGER, lit), k));
         c.drawRoundRect(box, r, r, line);
         float cx = z.left + m.px(58), cy = z.centerY(), s = m.px(9);
-        line.setColor(fade(0xFFEEF3FA, k));
+        line.setColor(fade(mix(Ui.accent, 0xFFFFFFFF, lit), k));
         c.drawLine(cx - s, cy - s, cx + s, cy + s, line);
         c.drawLine(cx - s, cy + s, cx + s, cy - s, line);
         words.setColor(fade(0xFFFFFFFF, k));

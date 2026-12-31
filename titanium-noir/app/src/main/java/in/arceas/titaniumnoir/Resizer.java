@@ -55,10 +55,10 @@ final class Resizer extends View {
         shown.set(cell(x, y, w, h));
         glow.setStyle(Paint.Style.STROKE);
         glow.setStrokeWidth(Math.max(4, m.px(7)));
-        glow.setColor(0x30D2DEED);
+        glow.setColor(Ui.alpha(Ui.accent, .22f));
         line.setStyle(Paint.Style.STROKE);
         line.setStrokeWidth(Math.max(2, m.px(2.5f)));
-        line.setColor(0xFFD2DEED);
+        line.setColor(Ui.accent);
         setClickable(true);
     }
 
@@ -216,11 +216,11 @@ final class Resizer extends View {
             if (!enabled(which)) continue;
             float[] p = handle(which);
             dot.setStyle(Paint.Style.FILL);
-            dot.setColor(0xFFEEF3FA);
+            dot.setColor(0xFFFFFFFF);
             c.drawCircle(p[0], p[1], radius, dot);
             dot.setStyle(Paint.Style.STROKE);
             dot.setStrokeWidth(Math.max(2, m.px(2.5f)));
-            dot.setColor(0xFF4E627B);
+            dot.setColor(Ui.accent);
             c.drawCircle(p[0], p[1], radius, dot);
         }
     }

@@ -456,13 +456,13 @@ sleep 1
 key KEYCODE_HOME
 shot 47_after_notifications
 
-# Icon brightness: Settings, Icon brightness, then a level. Every icon is drawn again at the new level.
-level_to() { # name
+# Icon style: the Icons tool of the edit bar, then one of the styles. Every icon is drawn again in it.
+level_to() { # name [picture-name]
   local before i
   before=$(launcher_log | grep -c "icons ready")
   open_tool 2 "$2"
   if ! at "$1"; then
-    say "the brightness sheet did not open, trying once more"
+    say "the style sheet did not open, trying once more"
     key KEYCODE_HOME
     open_tool 2 "$2"
   fi
@@ -474,16 +474,27 @@ level_to() { # name
   sleep 2
 }
 key KEYCODE_HOME
-level_to Deep 50_brightness_sheet
-shot 51_level_deep
-level_to Balanced
-shot 52_level_balanced
+level_to Obsidian 50_style_sheet
+shot 51_style_obsidian
+level_to Smoky
+shot 52_style_smoky
 swipe 600 "$(cy 2)" 600 $((TOP / 2 + 120)) 250
 sleep 1
-shot 53_drawer_balanced
+shot 53_drawer_smoky
 key KEYCODE_HOME
 key KEYCODE_HOME
-launcher_log | grep "icon brightness" > out/brightness.txt
+level_to Titanium
+shot 54_style_titanium
+level_to Original
+shot 55_style_original
+level_to Anodized
+shot 56_style_anodized
+swipe 600 "$(cy 2)" 600 $((TOP / 2 + 120)) 250
+sleep 1
+shot 57_drawer_anodized
+key KEYCODE_HOME
+key KEYCODE_HOME
+launcher_log | grep "icon style" > out/styles.txt
 
 # Slow motion: everything moves six times slower, so the pictures catch each move half way through.
 # The launcher is started again so that it reads the slower speed.
@@ -558,6 +569,7 @@ sleep 6
 adb shell input swipe 120 "$(cy 2)" 600 "$(cy 2)" 250
 sleep 6
 effect_to Fold 68f_fold_demo
+effect_to Cascade 68c_cascade_demo
 sleep 4
 
 # Editing: hold on empty space and the pages shrink while the tools come up; the Back key puts it away.
@@ -607,6 +619,27 @@ if at Phone; then
 fi
 shot 73_slow_motion_end
 pace 1
+key KEYCODE_HOME
+
+# Accent colour: Settings, Accent colour, Violet. The launcher starts again in the new colour; then back to Ice.
+open_tool 3 80_settings_sheet
+if tap "Accent colour"; then
+  shot 81_accent_sheet
+  if tap "Violet"; then
+    sleep 10
+    shot 82_home_violet
+    swipe 600 "$(cy 2)" 600 $((TOP / 2 + 120)) 250
+    sleep 1
+    shot 83_drawer_violet
+    key KEYCODE_HOME
+    key KEYCODE_HOME
+    open_tool 3
+    tap "Accent colour" && tap "Ice"
+    sleep 10
+    shot 84_home_ice_again
+  fi
+fi
+launcher_log | grep "accent colour" > out/accent.txt
 key KEYCODE_HOME
 
 # Kill the launcher and start it again the way Home does: the layout and the real widgets must come back as they were.

@@ -12,6 +12,7 @@ import android.content.Context;
 import android.os.IBinder;
 import android.os.SystemClock;
 import android.util.TypedValue;
+import android.view.Choreographer;
 import android.view.Gravity;
 import android.view.View;
 import android.view.ViewGroup;
@@ -26,8 +27,11 @@ import org.json.JSONObject;
 /** The home screen: three pages that slide, the bottom row, the page dots and what you drag onto them. */
 final class Home extends FrameLayout {
     static final int NONE = 0, FREE = 1, JOIN = 2, BAD = 3;
-    /** How the pages move when they turn: folding at the seam, plain sliding, or receding and fading. */
-    static final int FOLD = 0, SLIDE = 1, ZOOM = 2;
+    /**
+     * How the pages move when they turn: folding at the seam, plain sliding, receding and fading, or the rows
+     * of each page following the finger one after another.
+     */
+    static final int FOLD = 0, SLIDE = 1, ZOOM = 2, CASCADE = 3;
 
     private final MainActivity a;
     private final Metrics m;
@@ -40,7 +44,18 @@ final class Home extends FrameLayout {
     private final WallpaperManager wallpapers;
     private float position;
     private JSONObject lifted;
-    private int effect = FOLD;
+    private int effect = CASCADE;
+    /**
+     * For the cascade: each row of icons is a weight on its own spring that follows the page, so the lower
+     * the row the later it arrives. They are set going by position() and come to rest a moment after the page.
+     */
+    private final Spring.Mass[] rows = new Spring.Mass[Metrics.ROWS];
+    private final Choreographer.FrameCallback beat = this::frame;
+    private boolean beating;
+    private long beatAt;
+    private float seen;
+    /** The page that was last settled on, so a glint and a tick come only when it changes. */
+    private int settled;
     /** True while the pages are moving, so each is drawn once and then only slid about. */
     private boolean layered;
     /** Editing the home screen (after a long press on empty space): 0 not, 1 fully, and the move between. */
@@ -62,6 +77,7 @@ final class Home extends FrameLayout {
         this.a = a;
         this.m = m;
         glide = new Motion.Chase(a);
+        for (int i = 0; i < rows.length; i++) rows[i] = new Spring.Mass(Spring.rowStiffness(i), Spring.ROW_RATIO);
         wallpapers = WallpaperManager.getInstance(a);
         strip = new FrameLayout(a);
         addView(strip, new LayoutParams(m.w * Metrics.PAGES, -1));
@@ -92,7 +108,7 @@ final class Home extends FrameLayout {
 
             @Override public void icons() {
                 edit(false);
-                a.menus.brightness();
+                a.menus.iconStyle();
             }
 
             @Override public void settings() {
@@ -111,6 +127,7 @@ final class Home extends FrameLayout {
 
     void effect(int e) {
         effect = e;
+        snap(position);
         position(position);
     }
 
@@ -135,6 +152,9 @@ final class Home extends FrameLayout {
             } else if (effect == ZOOM) {
                 scale = 1f - .14f * d;
                 alpha = 1f - .45f * d;
+            } else if (effect == CASCADE) {
+                scale = 1f - .035f * d;
+                alpha = 1f - .4f * d;
             }
             scale *= 1f - .07f * editK;
             page.setPivotX(pivot);
@@ -146,10 +166,79 @@ final class Home extends FrameLayout {
             page.setTranslationY(-m.px(34) * editK);
         }
         slideWallpaper(p, false);
+        if (effect == CASCADE && p != seen) {
+            if (Math.abs(p - seen) > .6f) snap(p); // a jump, not a swipe: nobody is following it
+            else kick();
+        }
+        seen = p;
+    }
+
+    /** Puts every row at the page at once, with no lag. */
+    private void snap(float p) {
+        for (Spring.Mass r : rows) {
+            r.x = p;
+            r.v = 0f;
+            r.target = p;
+        }
+        lag();
+    }
+
+    /** Starts the rows chasing the page if they are not already. */
+    private void kick() {
+        if (beating) return;
+        beating = true;
+        beatAt = 0;
+        Choreographer.getInstance().postFrameCallback(beat);
+    }
+
+    private void frame(long nanos) {
+        if (!beating) return;
+        float slow = Motion.speed(a);
+        float dt = beatAt == 0 ? 1 / 60f : Math.min(.05f, (nanos - beatAt) / 1e9f);
+        beatAt = nanos;
+        boolean rest = true;
+        for (Spring.Mass r : rows) {
+            r.target = position;
+            if (slow <= 0f) {
+                r.x = position;
+                r.v = 0f;
+            } else if (!r.advance(dt / slow)) {
+                rest = false;
+            }
+        }
+        lag();
+        if (rest) beating = false;
+        else Choreographer.getInstance().postFrameCallback(beat);
+    }
+
+    /** Moves each icon sideways by how far its row is behind the page. */
+    private void lag() {
+        for (Page page : pages) {
+            for (int i = 0; i < page.getChildCount(); i++) {
+                View v = page.getChildAt(i);
+                float by = effect == CASCADE ? (position - rows[rowOf(v)].x) * m.w : 0f;
+                if (v.getTranslationX() != by) v.setTranslationX(by);
+            }
+        }
+    }
+
+    /** The row of the grid an item is on; a tall widget counts as its middle row. */
+    private int rowOf(View v) {
+        Object tag = v.getTag();
+        if (!(tag instanceof JSONObject)) return 0;
+        JSONObject o = (JSONObject) tag;
+        return Math.max(0, Math.min(Metrics.ROWS - 1, o.optInt("y") + (Math.max(1, o.optInt("h")) - 1) / 2));
+    }
+
+    @Override protected void onDetachedFromWindow() {
+        beating = false;
+        Choreographer.getInstance().removeFrameCallback(beat);
+        super.onDetachedFromWindow();
     }
 
     /** While the pages move each is drawn once into its own layer, so turning them costs little. */
     private void swiping(boolean on) {
+        on &= effect != CASCADE; // the rows move on their own, so a page would be drawn again each frame anyway
         if (on == layered) return;
         layered = on;
         for (Page page : pages) page.setLayerType(on ? LAYER_TYPE_HARDWARE : LAYER_TYPE_NONE, null);
@@ -199,8 +288,10 @@ final class Home extends FrameLayout {
         target = Math.max(0, Math.min(Metrics.PAGES - 1, target));
         if (!animate || target == position) {
             position(target);
+            snap(target);
             slideWallpaper(target, true);
             swiping(false);
+            settled = target;
             return;
         }
         swiping(true);
@@ -208,6 +299,11 @@ final class Home extends FrameLayout {
         glide.start(position, target, Math.max(-8f, Math.min(8f, velocity)), 320f, .9f, this::position, () -> {
             slideWallpaper(position, true);
             swiping(false);
+            if (page() != settled) { // a new page: a tick under the finger, and a glint over its icons
+                settled = page();
+                Ui.tick(this);
+                shine(page());
+            }
         });
     }
 
@@ -255,19 +351,55 @@ final class Home extends FrameLayout {
         bar.show(editK);
     }
 
-    /** Plays when the home screen comes back after an app: the icons settle in from slightly large. */
+    /**
+     * Plays when the home screen comes back after an app: the icons pop back in a row at a time, from the top,
+     * the bottom row follows, and a glint runs over them as they settle.
+     */
     void enter() {
         android.util.Log.i("TitaniumNoir", "welcome back");
-        View page = pages[page()];
-        page.animate().cancel();
+        FrameLayout page = pages[page()];
         dock.animate().cancel();
-        page.setScaleX(1.06f);
-        page.setScaleY(1.06f);
-        page.setAlpha(.4f);
-        page.animate().scaleX(1f).scaleY(1f).alpha(1f).setDuration(300).setInterpolator(Motion.OUT).start();
-        dock.setTranslationY(m.px(40));
-        dock.setAlpha(.4f);
-        dock.animate().translationY(0f).alpha(1f).setStartDelay(30).setDuration(320).setInterpolator(Motion.OUT).start();
+        for (int i = 0; i < page.getChildCount(); i++) {
+            View v = page.getChildAt(i);
+            long delay = rowOf(v) * 38L;
+            arrive(v, delay, m.px(34));
+            if (v instanceof Tile) ((Tile) v).shine(delay + 380 + column(v) * 30L);
+        }
+        for (int i = 0; i < dock.getChildCount(); i++) {
+            View v = dock.getChildAt(i);
+            if (!(v instanceof Tile)) continue;
+            long delay = 150 + column(v) * 36L;
+            arrive(v, delay, m.px(44));
+            ((Tile) v).shine(delay + 380);
+        }
+    }
+
+    /** An item comes in from a little low and small, with a bounce, after a wait. */
+    private void arrive(View v, long delay, float from) {
+        if (Motion.speed(a) <= 0f) return;
+        v.animate().cancel();
+        if (v instanceof Tile) {
+            boolean docked = v.getParent() == dock;
+            v.setPivotX(m.cellW / 2f);
+            v.setPivotY(docked ? m.icon / 2f : m.iconTop + m.icon / 2f);
+        }
+        v.setTranslationY(from);
+        v.animate().translationY(0f).setStartDelay(delay).setDuration(440).setInterpolator(Motion.OUT).start();
+        Motion.pop(v, .78f, 580, delay, .62f);
+    }
+
+    private static int column(View v) {
+        Object tag = v.getTag();
+        return tag instanceof JSONObject ? ((JSONObject) tag).optInt("x") : 0;
+    }
+
+    /** A glint runs over the icons of a page, from the top left. */
+    void shine(int page) {
+        FrameLayout p = pages[Math.max(0, Math.min(pages.length - 1, page))];
+        for (int i = 0; i < p.getChildCount(); i++) {
+            View v = p.getChildAt(i);
+            if (v instanceof Tile) ((Tile) v).shine(rowOf(v) * 45L + column(v) * 28L);
+        }
     }
 
     /** An item that was just put down or added settles in with a little bounce. */
@@ -364,6 +496,12 @@ final class Home extends FrameLayout {
     void rebuild() {
         for (FrameLayout p : pages) p.removeAllViews();
         dock.removeAllViews();
+        View plate = new View(a); // the pane of glass the bottom row sits on
+        plate.setBackground(Ui.veil(m.px(40), .72f));
+        LayoutParams pp = new LayoutParams(m.w - 2 * m.px(22), m.icon + m.px(44));
+        pp.leftMargin = m.px(22);
+        pp.topMargin = m.dockTop - m.px(22);
+        dock.addView(plate, pp);
         JSONArray items = a.store.items;
         for (int i = 0; i < items.length(); i++) {
             JSONObject o = items.optJSONObject(i);
@@ -467,18 +605,16 @@ final class Home extends FrameLayout {
     /** A search bar that stands in until the real Google one is added. */
     private View pill(JSONObject o) {
         FrameLayout f = new FrameLayout(a);
-        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xCC232B36, 0xCC0B1020});
-        g.setCornerRadius(m.px(41));
-        g.setStroke(Math.max(1, m.px(1.5f)), 0x664E627B);
-        f.setBackground(g);
-        Glyph glyph = new Glyph(a, Glyph.SEARCH, 0xFFB8C4D6);
+        f.setBackground(Ui.pill(.85f));
+        f.setElevation(m.px(10));
+        Glyph glyph = new Glyph(a, Glyph.SEARCH, Ui.accent);
         LayoutParams gp = new LayoutParams(m.px(40), m.px(40), Gravity.CENTER_VERTICAL);
         gp.leftMargin = m.px(26);
         f.addView(glyph, gp);
         TextView t = new TextView(a);
         t.setText("Search");
         t.setTextSize(TypedValue.COMPLEX_UNIT_PX, m.px(21));
-        t.setTextColor(0xFFB8C4D6);
+        t.setTextColor(Ui.soft);
         LayoutParams tp = new LayoutParams(-2, -2, Gravity.CENTER_VERTICAL);
         tp.leftMargin = m.px(84);
         f.addView(t, tp);
@@ -555,8 +691,8 @@ final class Home extends FrameLayout {
         @Override protected void onDraw(Canvas c) {
             if (target == null || mode == NONE) return;
             float r = m.px(24);
-            fill.setColor(mode == JOIN ? 0x40D2DEED : mode == FREE ? 0x1CD2DEED : 0x10D2DEED);
-            line.setColor(mode == BAD ? 0x40D2DEED : 0xA0D2DEED);
+            fill.setColor(mode == JOIN ? Ui.alpha(Ui.accent, .26f) : mode == FREE ? Ui.alpha(Ui.accent, .13f) : Ui.alpha(Ui.DANGER, .10f));
+            line.setColor(mode == BAD ? Ui.alpha(Ui.DANGER, .55f) : Ui.alpha(Ui.accent, .85f));
             c.drawRoundRect(target, r, r, fill);
             c.drawRoundRect(target, r, r, line);
         }

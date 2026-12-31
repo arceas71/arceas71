@@ -4,12 +4,16 @@ import android.animation.ValueAnimator;
 import android.content.Context;
 import android.graphics.Bitmap;
 import android.graphics.Canvas;
+import android.graphics.LinearGradient;
+import android.graphics.Matrix;
 import android.graphics.Paint;
 import android.graphics.RectF;
+import android.graphics.Shader;
 import android.graphics.Typeface;
 import android.text.TextPaint;
 import android.text.TextUtils;
 import android.view.View;
+import android.view.animation.PathInterpolator;
 import java.util.List;
 
 /** An app or a folder: its icon with the name under it. */
@@ -22,6 +26,12 @@ final class Tile extends View {
     private final TextPaint words = new TextPaint(Paint.ANTI_ALIAS_FLAG);
     private final RectF box = new RectF();
     private final Motion.Chase springy;
+    /** The band of light that runs over the icon (see shine), and how far along it is: below 0 means not running. */
+    private final Paint band = new Paint(Paint.ANTI_ALIAS_FLAG);
+    private final Matrix bandPlace = new Matrix();
+    private Shader bandShader;
+    private float glint = -1f;
+    private ValueAnimator sweeping;
     /** How small the tile is while a finger is on it, and where that is headed. */
     private float pressed = 1f, goal = 1f;
     /** An icon that was still being drawn when the tile was made fades and settles in once it is ready. */
@@ -116,6 +126,8 @@ final class Tile extends View {
         } else {
             body(c);
         }
+        if (scale < .999f) glow(c, Math.min(1f, (1f - scale) / .1f));
+        if (glint >= 0f && glint < 1f && folder == null && app != null && app.icon != null) sheen(c);
         if (label != null) {
             boolean isNew = app != null && app.fresh;
             float r = words.getTextSize() * .27f, space = isNew ? 2 * r + words.getTextSize() * .4f : 0;
@@ -128,6 +140,55 @@ final class Tile extends View {
             }
         }
         if (shrunk) c.restore();
+    }
+
+    /** The icon lights up a little under a finger. */
+    private void glow(Canvas c, float k) {
+        paint.setStyle(Paint.Style.FILL);
+        paint.setColor(Ui.alpha(0xFFFFFF, .17f * k));
+        c.drawRoundRect(box, box.width() * .22f, box.width() * .22f, paint);
+        paint.setColor(0xFFFFFFFF);
+    }
+
+    /** A soft band of light, slanted a little, in the shape of the icon, at the place the sweep has got to. */
+    private void sheen(Canvas c) {
+        float s = box.width(), w = s * .6f;
+        double tilt = Math.toRadians(22);
+        float cx = box.left - w * .5f - s * .45f + (s + w + s * .9f) * glint, cy = box.centerY();
+        if (bandShader == null) {
+            bandShader = new LinearGradient(0, 0, 1, 0, new int[]{0, Ui.alpha(0xFFFFFF, .06f), Ui.alpha(0xFFFFFF, .5f), Ui.alpha(0xFFFFFF, .06f), 0},
+                    new float[]{0f, .25f, .5f, .75f, 1f}, Shader.TileMode.CLAMP);
+        }
+        bandPlace.setScale(w, 1f);
+        bandPlace.postRotate(22);
+        bandPlace.postTranslate(cx - w * .5f * (float) Math.cos(tilt), cy - w * .5f * (float) Math.sin(tilt));
+        bandShader.setLocalMatrix(bandPlace);
+        band.setShader(bandShader);
+        c.drawRoundRect(box, s * .22f, s * .22f, band);
+    }
+
+    /**
+     * Runs a band of light across the icon, as if it had caught a lamp, after a short wait. Home screens and the
+     * drawer do it as their icons come to rest, one after the other.
+     */
+    void shine(long delay) {
+        if (Motion.speed(getContext()) <= 0f) return;
+        if (sweeping != null) sweeping.cancel();
+        sweeping = ValueAnimator.ofFloat(0f, 1f);
+        sweeping.setStartDelay(delay);
+        sweeping.setDuration(760);
+        sweeping.setInterpolator(new PathInterpolator(.35f, 0f, .35f, 1f));
+        sweeping.addUpdateListener(v -> {
+            glint = (Float) v.getAnimatedValue();
+            invalidate();
+        });
+        sweeping.addListener(new android.animation.AnimatorListenerAdapter() {
+            @Override public void onAnimationEnd(android.animation.Animator animation) {
+                glint = -1f;
+                invalidate();
+            }
+        });
+        sweeping.start();
     }
 
     /** The icon has just been drawn: it grows in from a little smaller, fading up, with a small settle. */
@@ -155,7 +216,7 @@ final class Tile extends View {
             c.drawBitmap(icon, null, where, paint);
             return;
         }
-        paint.setColor(0xCC131922); // still being drawn
+        paint.setColor(Ui.alpha(Ui.glassMid, .8f)); // still being drawn
         c.drawRoundRect(where, where.width() * .22f, where.width() * .22f, paint);
         paint.setColor(0xFFFFFFFF);
     }
@@ -164,11 +225,11 @@ final class Tile extends View {
     private void drawFolder(Canvas c) {
         float s = box.width(), r = s * .22f;
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(0x3C8B9BAF);
+        paint.setColor(Ui.alpha(Ui.light, .20f));
         c.drawRoundRect(box, r, r, paint);
-        paint.setColor(0x30D2DEED);
+        paint.setColor(Ui.alpha(Ui.light, .38f));
         paint.setStyle(Paint.Style.STROKE);
-        paint.setStrokeWidth(Math.max(1, s * .012f));
+        paint.setStrokeWidth(Math.max(1, s * .014f));
         c.drawRoundRect(box, r, r, paint);
         paint.setStyle(Paint.Style.FILL);
         paint.setColor(0xFFFFFFFF);
@@ -199,6 +260,8 @@ final class Tile extends View {
     @Override protected void onDetachedFromWindow() {
         springy.stop();
         if (arriving != null) arriving.cancel();
+        if (sweeping != null) sweeping.cancel();
+        glint = -1f;
         arrive = 1f;
         pressed = goal = 1f;
         super.onDetachedFromWindow();

@@ -2,7 +2,9 @@ package in.arceas.titaniumnoir;
 
 import android.content.Context;
 import android.graphics.Canvas;
+import android.graphics.LinearGradient;
 import android.graphics.Paint;
+import android.graphics.Shader;
 import android.view.View;
 import java.text.SimpleDateFormat;
 import java.util.Date;
@@ -36,10 +38,15 @@ final class DotClock extends View {
         // Measured on a 3 wide, 2 tall space, 408 by 378 units.
         float k = Math.min(getWidth() / 408f, getHeight() / 378f);
         float x = (getWidth() - 408 * k) / 2, y = (getHeight() - 378 * k) / 2;
-        paint.setColor(0xFFC9CDD6);
+        paint.setShader(null);
+        paint.setColor(Ui.alpha(Ui.light, .94f));
         write(c, date, x + 47 * k, y + 117 * k, Math.min(4.2f, 313f / columns(date)) * k);
-        paint.setColor(0xFFF7F9FC);
-        write(c, time, x + 37 * k, y + 166 * k, 13.3f * k);
+        // the time is white at the top and takes a little of the accent colour toward the bottom
+        float top = y + 166 * k;
+        paint.setShader(new LinearGradient(0, top, 0, top + 7 * 13.3f * k,
+                new int[]{0xFFFFFFFF, 0xFFF1F6FF, Ui.mix(0xFFFFFFFF, Ui.accent, .55f)}, new float[]{0f, .45f, 1f}, Shader.TileMode.CLAMP));
+        write(c, time, x + 37 * k, top, 13.3f * k);
+        paint.setShader(null);
     }
 
     private static int width(char ch) { return ch == ':' ? 1 : ch == ' ' ? 2 : 5; }

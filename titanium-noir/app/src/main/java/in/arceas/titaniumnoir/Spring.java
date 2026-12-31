@@ -23,6 +23,18 @@ final class Spring {
         return (float) (1 - Math.exp(-a * t) * (Math.cos(b * t) + a / b * Math.sin(b * t)));
     }
 
+    /**
+     * The cascade page effect: every row of icons is a weight on its own spring that chases the page. The lower the
+     * row, the softer its spring, so the later it arrives and the more it trails behind a moving finger.
+     */
+    static float rowStiffness(int row) {
+        float w = 70f / (1f + .42f * row);
+        return w * w;
+    }
+
+    /** How much the rows swing past the page when they catch up: a small, lively settle. */
+    static final float ROW_RATIO = .74f;
+
     /** A weight on a spring, pulled toward a target and keeping the speed it already had. */
     static final class Mass {
         /** Where it is, how fast it is going (per second), and where it is headed. */

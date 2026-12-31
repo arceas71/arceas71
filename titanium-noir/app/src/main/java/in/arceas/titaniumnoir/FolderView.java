@@ -54,22 +54,21 @@ final class FolderView extends FrameLayout {
         setOnClickListener(v -> dismiss(false));
 
         scrim = new View(a);
-        scrim.setBackgroundColor(0xC405070D);
+        scrim.setBackgroundColor(Ui.alpha(Ui.night, .8f));
         addView(scrim, new LayoutParams(-1, -1));
 
         card = new LinearLayout(a);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setClickable(true);
-        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFF2D3644, 0xFF141B27, 0xFF0A0F18});
-        g.setCornerRadius(m.px(40));
-        g.setStroke(Math.max(1, m.px(1.5f)), 0x884E627B);
-        card.setBackground(g);
+        card.setBackground(Ui.glass(m.px(44)));
+        card.setElevation(m.px(24));
         card.setPadding(m.px(18), m.px(4), m.px(18), m.px(22));
 
         title = new TextView(a);
         title.setText(folder.optString("name"));
         title.setTextSize(TypedValue.COMPLEX_UNIT_PX, m.px(25));
-        title.setTextColor(0xFFF2F6FC);
+        title.setTextColor(Ui.TEXT);
+        title.setLetterSpacing(.02f);
         title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         title.setGravity(Gravity.CENTER);
         title.setSingleLine();
@@ -80,6 +79,11 @@ final class FolderView extends FrameLayout {
 
         grid = new GridLayout(a);
         grid.setColumnCount(3);
+        GradientDrawable plate = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM,
+                new int[]{Ui.alpha(Ui.accent, .09f), Ui.alpha(Ui.accent, .03f)});
+        plate.setCornerRadius(m.px(32));
+        plate.setStroke(Math.max(1, m.px(1f)), Ui.alpha(Ui.accent, .14f));
+        grid.setBackground(plate);
         for (Icons.App app : members) {
             Tile t = new Tile(a);
             t.show(app, null, app.label, m.px(90), m.px(14), m.px(16), m.px(26));

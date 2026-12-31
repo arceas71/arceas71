@@ -2,12 +2,14 @@ package in.arceas.titaniumnoir;
 
 import android.animation.ValueAnimator;
 import android.content.Context;
+import android.graphics.Canvas;
+import android.graphics.LinearGradient;
+import android.graphics.Paint;
 import android.graphics.Rect;
+import android.graphics.Shader;
 import android.graphics.Typeface;
-import android.graphics.drawable.ColorDrawable;
 import android.graphics.drawable.Drawable;
 import android.graphics.drawable.GradientDrawable;
-import android.graphics.drawable.StateListDrawable;
 import android.text.InputType;
 import android.util.TypedValue;
 import android.view.Gravity;
@@ -25,6 +27,9 @@ import android.widget.TextView;
 /** A card that floats over the launcher: menus, questions, pickers. Tapping outside closes it. */
 final class Sheet extends FrameLayout {
     interface Step { int change(int by); }
+
+    /** Called with the number of the option that was chosen. */
+    interface Choose { void at(int index); }
 
     private final Metrics m;
     private final Rect anchor;
@@ -47,17 +52,15 @@ final class Sheet extends FrameLayout {
         this.m = m;
         this.anchor = anchor;
         this.closed = closed;
-        setBackgroundColor(0x8C000000);
+        setBackgroundColor(Ui.alpha(Ui.night, .66f));
         setClickable(true);
         setOnClickListener(v -> dismiss());
         card = new LinearLayout(c);
         card.setOrientation(LinearLayout.VERTICAL);
         card.setClickable(true);
-        GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xFA2A3340, 0xFA0B1020, 0xFA05060D});
-        g.setCornerRadius(m.px(28));
-        g.setStroke(Math.max(1, m.px(1.5f)), 0x884E627B);
-        card.setBackground(g);
-        card.setPadding(0, m.px(10), 0, m.px(10));
+        card.setBackground(Ui.glass(m.px(32)));
+        card.setElevation(m.px(20));
+        card.setPadding(0, m.px(14), 0, m.px(14));
         addView(card, new LayoutParams(m.px(width), LayoutParams.WRAP_CONTENT));
         list = card;
     }
@@ -70,39 +73,76 @@ final class Sheet extends FrameLayout {
         return this;
     }
 
+    /** A small heading in capitals, in the accent colour. */
     Sheet title(String s) {
-        TextView t = text(s, 17, 0xFF8B9BAF);
-        t.setPadding(m.px(26), m.px(12), m.px(26), m.px(8));
+        TextView t = text(s.toUpperCase(java.util.Locale.ROOT), 15, Ui.accent);
+        t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+        t.setLetterSpacing(.14f);
+        t.setPadding(m.px(30), m.px(12), m.px(30), m.px(10));
         list.addView(t);
         return this;
     }
 
     Sheet note(String s) {
-        TextView t = text(s, 18, 0xFFC9D3E2);
-        t.setPadding(m.px(26), m.px(6), m.px(26), m.px(14));
+        TextView t = text(s, 18, Ui.soft);
+        t.setLineSpacing(0, 1.12f);
+        t.setPadding(m.px(30), m.px(6), m.px(30), m.px(16));
         list.addView(t);
         return this;
     }
 
-    Sheet row(String label, Runnable action) {
-        TextView t = text(label, 19, 0xFFEEF3FA);
-        t.setGravity(Gravity.CENTER_VERTICAL);
-        t.setPadding(m.px(26), 0, m.px(26), 0);
-        t.setOnClickListener(v -> {
+    Sheet row(String label, Runnable action) { return row(-1, label, action); }
+
+    /** A choice with a small picture in front of it. */
+    Sheet row(int glyph, String label, Runnable action) {
+        list.addView(line(glyph, label, null, Ui.TEXT, action), new LinearLayout.LayoutParams(-1, m.px(68)));
+        return this;
+    }
+
+    /** One of several: the circle on the right is filled for the one in use. */
+    Sheet choice(String label, String small, boolean on, Runnable action) {
+        LinearLayout r = line(-1, label, small, Ui.TEXT, action);
+        r.addView(new Radio(getContext(), on), new LinearLayout.LayoutParams(m.px(34), m.px(34)));
+        list.addView(r, new LinearLayout.LayoutParams(-1, small == null ? m.px(68) : m.px(82)));
+        return this;
+    }
+
+    private LinearLayout line(int glyph, String label, String small, int colour, Runnable action) {
+        Context c = getContext();
+        LinearLayout r = new LinearLayout(c);
+        r.setGravity(Gravity.CENTER_VERTICAL);
+        r.setPadding(m.px(26), 0, m.px(30), 0);
+        if (glyph >= 0) {
+            Glyph g = new Glyph(c, glyph, colour == Ui.TEXT ? Ui.accent : colour);
+            g.setPadding(m.px(10), m.px(10), m.px(10), m.px(10));
+            g.setBackground(Ui.well(m, 15, false));
+            LinearLayout.LayoutParams gp = new LinearLayout.LayoutParams(m.px(46), m.px(46));
+            gp.rightMargin = m.px(18);
+            r.addView(g, gp);
+        }
+        LinearLayout words = new LinearLayout(c);
+        words.setOrientation(LinearLayout.VERTICAL);
+        words.addView(text(label, 20, colour));
+        if (small != null) {
+            TextView t = text(small, 15, Ui.dim);
+            t.setPadding(0, m.px(2), 0, 0);
+            words.addView(t);
+        }
+        r.addView(words, new LinearLayout.LayoutParams(0, -2, 1));
+        r.setOnClickListener(v -> {
             dismiss();
             if (action != null) action.run();
         });
-        press(t);
-        list.addView(t, new LinearLayout.LayoutParams(-1, m.px(62)));
-        return this;
+        r.setBackground(Ui.press(m, 20));
+        return r;
     }
 
     /** A thin line between two groups of rows. */
     Sheet divider() {
         View v = new View(getContext());
-        v.setBackgroundColor(0x334E627B);
+        v.setBackgroundColor(Ui.alpha(Ui.accent, .16f));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, Math.max(1, m.px(1)));
-        lp.setMargins(m.px(22), m.px(4), m.px(22), m.px(4));
+        lp.setMargins(m.px(26), m.px(6), m.px(26), m.px(6));
         list.addView(v, lp);
         return this;
     }
@@ -112,7 +152,7 @@ final class Sheet extends FrameLayout {
         Context c = getContext();
         LinearLayout r = new LinearLayout(c);
         r.setGravity(Gravity.CENTER_VERTICAL);
-        r.setPadding(m.px(22), m.px(8), m.px(22), m.px(8));
+        r.setPadding(m.px(26), m.px(8), m.px(26), m.px(8));
         if (picture != null) {
             ImageView v = new ImageView(c);
             v.setImageDrawable(picture);
@@ -122,14 +162,14 @@ final class Sheet extends FrameLayout {
         LinearLayout words = new LinearLayout(c);
         words.setOrientation(LinearLayout.VERTICAL);
         words.setPadding(picture != null ? m.px(16) : m.px(4), 0, 0, 0);
-        words.addView(text(name, 18, 0xFFEEF3FA));
-        if (small != null) words.addView(text(small, 14, 0xFF8B9BAF));
+        words.addView(text(name, 19, Ui.TEXT));
+        if (small != null) words.addView(text(small, 14, Ui.dim));
         r.addView(words, new LinearLayout.LayoutParams(0, -2, 1));
         r.setOnClickListener(v -> {
             dismiss();
             if (action != null) action.run();
         });
-        press(r);
+        r.setBackground(Ui.press(m, 20));
         list.addView(r, new LinearLayout.LayoutParams(-1, -2));
         return this;
     }
@@ -139,15 +179,15 @@ final class Sheet extends FrameLayout {
         Context c = getContext();
         LinearLayout r = new LinearLayout(c);
         r.setGravity(Gravity.CENTER_VERTICAL);
-        r.setPadding(m.px(26), m.px(4), m.px(18), m.px(4));
-        r.addView(text(label, 19, 0xFFEEF3FA), new LinearLayout.LayoutParams(0, -2, 1));
-        TextView number = text(String.valueOf(value), 21, 0xFFFFFFFF);
+        r.setPadding(m.px(30), m.px(4), m.px(20), m.px(4));
+        r.addView(text(label, 20, Ui.TEXT), new LinearLayout.LayoutParams(0, -2, 1));
+        TextView number = text(String.valueOf(value), 22, 0xFFFFFFFF);
         number.setGravity(Gravity.CENTER);
-        Glyph minus = new Glyph(c, Glyph.MINUS, 0xFFD2DEED), plus = new Glyph(c, Glyph.PLUS, 0xFFD2DEED);
+        Glyph minus = new Glyph(c, Glyph.MINUS, Ui.accent), plus = new Glyph(c, Glyph.PLUS, Ui.accent);
         minus.setOnClickListener(v -> number.setText(String.valueOf(step.change(-1))));
         plus.setOnClickListener(v -> number.setText(String.valueOf(step.change(1))));
-        press(minus);
-        press(plus);
+        minus.setBackground(Ui.pressed(m, 36));
+        plus.setBackground(Ui.pressed(m, 36));
         r.addView(minus, new LinearLayout.LayoutParams(m.px(72), m.px(72)));
         r.addView(number, new LinearLayout.LayoutParams(m.px(56), -2));
         r.addView(plus, new LinearLayout.LayoutParams(m.px(72), m.px(72)));
@@ -155,21 +195,29 @@ final class Sheet extends FrameLayout {
         return this;
     }
 
-    /** Two buttons side by side. */
+    /** Two buttons side by side; the second, the one that does the job, is filled with the accent. */
     Sheet buttons(String left, Runnable onLeft, String right, Runnable onRight) {
         LinearLayout r = new LinearLayout(getContext());
-        r.setPadding(m.px(10), m.px(6), m.px(10), 0);
+        r.setPadding(m.px(20), m.px(8), m.px(20), m.px(4));
         for (int i = 0; i < 2; i++) {
             Runnable action = i == 0 ? onLeft : onRight;
-            TextView t = text(i == 0 ? left : right, 19, i == 0 ? 0xFFB8C4D6 : 0xFFFFFFFF);
+            TextView t = text(i == 0 ? left : right, 20, i == 0 ? Ui.soft : 0xFF06101F);
             t.setGravity(Gravity.CENTER);
-            if (i == 1) t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
             t.setOnClickListener(v -> {
                 dismiss();
                 if (action != null) action.run();
             });
-            press(t);
-            r.addView(t, new LinearLayout.LayoutParams(0, m.px(60), 1));
+            if (i == 0) {
+                t.setBackground(Ui.pressed(m, 28));
+            } else {
+                GradientDrawable g = new GradientDrawable(GradientDrawable.Orientation.TOP_BOTTOM, new int[]{Ui.light, Ui.accent, Ui.deep});
+                g.setCornerRadius(m.px(30));
+                t.setBackground(g);
+            }
+            LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(0, m.px(60), 1);
+            lp.setMargins(m.px(6), 0, m.px(6), 0);
+            r.addView(t, lp);
         }
         list.addView(r);
         return this;
@@ -182,20 +230,93 @@ final class Sheet extends FrameLayout {
         field.setText(initial);
         field.setHint(hint);
         field.setSelectAllOnFocus(true);
-        field.setTextSize(TypedValue.COMPLEX_UNIT_PX, m.px(20));
-        field.setTextColor(0xFFEEF3FA);
-        field.setHintTextColor(0x808B9BAF);
+        field.setTextSize(TypedValue.COMPLEX_UNIT_PX, m.px(21));
+        field.setTextColor(Ui.TEXT);
+        field.setHintTextColor(Ui.alpha(Ui.dim, .7f));
+        field.setHighlightColor(Ui.alpha(Ui.accent, .35f));
         field.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_CAP_WORDS);
         field.setImeOptions(EditorInfo.IME_ACTION_DONE);
         GradientDrawable g = new GradientDrawable();
-        g.setColor(0x55000000);
-        g.setCornerRadius(m.px(18));
-        g.setStroke(Math.max(1, m.px(1.5f)), 0x664E627B);
+        g.setColor(Ui.alpha(Ui.night, .55f));
+        g.setCornerRadius(m.px(20));
+        g.setStroke(Math.max(1, m.px(1.5f)), Ui.alpha(Ui.accent, .45f));
         field.setBackground(g);
-        field.setPadding(m.px(20), m.px(12), m.px(20), m.px(12));
+        field.setPadding(m.px(22), m.px(14), m.px(22), m.px(14));
         LinearLayout.LayoutParams lp = new LinearLayout.LayoutParams(-1, -2);
-        lp.setMargins(m.px(20), m.px(8), m.px(20), m.px(10));
+        lp.setMargins(m.px(24), m.px(8), m.px(24), m.px(12));
         list.addView(field, lp);
+        return this;
+    }
+
+    /**
+     * A row of options, each a picture with its name under it; the one in use has a ring round it. Returns the
+     * pictures, so they can be filled in later when they take a moment to draw.
+     */
+    ImageView[] strip(String[] names, int selected, Choose pick) {
+        Context c = getContext();
+        LinearLayout r = new LinearLayout(c);
+        r.setPadding(m.px(12), m.px(4), m.px(12), m.px(10));
+        ImageView[] pictures = new ImageView[names.length];
+        for (int i = 0; i < names.length; i++) {
+            int index = i;
+            boolean on = i == selected;
+            LinearLayout cell = new LinearLayout(c);
+            cell.setOrientation(LinearLayout.VERTICAL);
+            cell.setGravity(Gravity.CENTER_HORIZONTAL);
+            cell.setPadding(0, m.px(10), 0, m.px(8));
+            FrameLayout frame = new FrameLayout(c);
+            GradientDrawable ring = new GradientDrawable();
+            ring.setCornerRadius(m.px(26));
+            if (on) {
+                ring.setColor(Ui.alpha(Ui.accent, .12f));
+                ring.setStroke(Math.max(2, m.px(2.5f)), Ui.accent);
+            }
+            frame.setBackground(ring);
+            pictures[i] = new ImageView(c);
+            pictures[i].setScaleType(ImageView.ScaleType.FIT_CENTER);
+            frame.addView(pictures[i], new FrameLayout.LayoutParams(m.px(76), m.px(76), Gravity.CENTER));
+            cell.addView(frame, new LinearLayout.LayoutParams(m.px(96), m.px(96)));
+            TextView t = text(names[i], 15, on ? Ui.accent : Ui.soft);
+            if (on) t.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
+            t.setGravity(Gravity.CENTER);
+            t.setSingleLine();
+            LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-2, -2);
+            tp.topMargin = m.px(8);
+            cell.addView(t, tp);
+            cell.setOnClickListener(v -> {
+                dismiss();
+                if (pick != null) pick.at(index);
+            });
+            r.addView(cell, new LinearLayout.LayoutParams(0, -2, 1));
+        }
+        list.addView(r);
+        return pictures;
+    }
+
+    /** A row of colours to choose from; the one in use has a tick. */
+    Sheet swatches(int[] hues, String[] names, int selected, Choose pick) {
+        Context c = getContext();
+        LinearLayout r = new LinearLayout(c);
+        r.setPadding(m.px(12), m.px(4), m.px(12), m.px(10));
+        for (int i = 0; i < hues.length; i++) {
+            int index = i;
+            LinearLayout cell = new LinearLayout(c);
+            cell.setOrientation(LinearLayout.VERTICAL);
+            cell.setGravity(Gravity.CENTER_HORIZONTAL);
+            cell.setPadding(0, m.px(10), 0, m.px(8));
+            cell.addView(new Swatch(c, hues[i], i == selected), new LinearLayout.LayoutParams(m.px(76), m.px(76)));
+            TextView t = text(names[i], 15, i == selected ? Ui.accent : Ui.soft);
+            t.setGravity(Gravity.CENTER);
+            LinearLayout.LayoutParams tp = new LinearLayout.LayoutParams(-2, -2);
+            tp.topMargin = m.px(8);
+            cell.addView(t, tp);
+            cell.setOnClickListener(v -> {
+                dismiss();
+                if (pick != null) pick.at(index);
+            });
+            r.addView(cell, new LinearLayout.LayoutParams(0, -2, 1));
+        }
+        list.addView(r);
         return this;
     }
 
@@ -223,7 +344,7 @@ final class Sheet extends FrameLayout {
     void show(ViewGroup parent) {
         parent.addView(this, new LayoutParams(-1, -1));
         setAlpha(0f);
-        animate().alpha(1f).setDuration(130).start();
+        animate().alpha(1f).setDuration(150).start();
         if (field != null) postDelayed(() -> {
             field.requestFocus();
             getContext().getSystemService(InputMethodManager.class).showSoftInput(field, 0);
@@ -274,6 +395,15 @@ final class Sheet extends FrameLayout {
             card.animate().translationY(y).setDuration(320).setInterpolator(Motion.OUT).start();
             entry = Motion.pop(card, .92f, 320, 0, .74f);
         }
+        // The rows follow one after the other.
+        int n = Math.min(card.getChildCount(), 9);
+        for (int i = 0; i < n; i++) {
+            View row = card.getChildAt(i);
+            row.setAlpha(0f);
+            row.setTranslationY(m.px(12));
+            row.animate().alpha(1f).translationY(0f).setStartDelay(60 + i * 28L).setDuration(260)
+                    .setInterpolator(Motion.OUT).start();
+        }
     }
 
     // ------------------------------------------------------------------ small helpers
@@ -286,10 +416,72 @@ final class Sheet extends FrameLayout {
         return t;
     }
 
-    private static void press(View v) {
-        StateListDrawable s = new StateListDrawable();
-        s.addState(new int[]{android.R.attr.state_pressed}, new ColorDrawable(0x26D2DEED));
-        s.addState(new int[]{}, new ColorDrawable(0));
-        v.setBackground(s);
+    /** The circle at the end of a choice: filled with the accent and ticked for the one in use, a thin ring for the rest. */
+    private static final class Radio extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final boolean on;
+
+        Radio(Context c, boolean on) {
+            super(c);
+            this.on = on;
+        }
+
+        @Override protected void onDraw(Canvas c) {
+            float cx = getWidth() / 2f, cy = getHeight() / 2f, r = Math.min(cx, cy) * .78f;
+            if (on) {
+                paint.setStyle(Paint.Style.FILL);
+                paint.setShader(new LinearGradient(cx, cy - r, cx, cy + r, Ui.light, Ui.deep, Shader.TileMode.CLAMP));
+                c.drawCircle(cx, cy, r, paint);
+                paint.setShader(null);
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeCap(Paint.Cap.ROUND);
+                paint.setStrokeWidth(r * .24f);
+                paint.setColor(0xFF06101F);
+                c.drawLine(cx - r * .38f, cy + r * .02f, cx - r * .1f, cy + r * .3f, paint);
+                c.drawLine(cx - r * .1f, cy + r * .3f, cx + r * .4f, cy - r * .3f, paint);
+            } else {
+                paint.setStyle(Paint.Style.STROKE);
+                paint.setStrokeWidth(Math.max(1.5f, r * .12f));
+                paint.setColor(Ui.alpha(Ui.soft, .4f));
+                c.drawCircle(cx, cy, r, paint);
+            }
+        }
+    }
+
+    /** A disc of one accent colour; ticked when it is the one in use. */
+    private static final class Swatch extends View {
+        private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
+        private final int hue;
+        private final boolean on;
+
+        Swatch(Context c, int hue, boolean on) {
+            super(c);
+            this.hue = hue;
+            this.on = on;
+        }
+
+        @Override protected void onDraw(Canvas c) {
+            float cx = getWidth() / 2f, cy = getHeight() / 2f, r = Math.min(cx, cy) * .74f;
+            paint.setStyle(Paint.Style.FILL);
+            paint.setShader(new LinearGradient(cx - r, cy - r, cx + r, cy + r,
+                    new int[]{Ui.hsl(hue, 1f, .82f), Ui.hsl(hue, .95f, .64f), Ui.hsl(hue, .8f, .42f)},
+                    new float[]{0f, .5f, 1f}, Shader.TileMode.CLAMP));
+            c.drawCircle(cx, cy, r, paint);
+            paint.setShader(null);
+            paint.setStyle(Paint.Style.STROKE);
+            paint.setStrokeWidth(Math.max(1.5f, cx * .06f));
+            if (on) {
+                paint.setColor(0xFFFFFFFF);
+                c.drawCircle(cx, cy, Math.min(cx, cy) * .93f, paint);
+                paint.setStrokeCap(Paint.Cap.ROUND);
+                paint.setStrokeWidth(r * .2f);
+                paint.setColor(0xFF06101F);
+                c.drawLine(cx - r * .36f, cy + r * .02f, cx - r * .08f, cy + r * .3f, paint);
+                c.drawLine(cx - r * .08f, cy + r * .3f, cx + r * .4f, cy - r * .28f, paint);
+            } else {
+                paint.setColor(Ui.alpha(0xFFFFFF, .3f));
+                c.drawCircle(cx, cy, r, paint);
+            }
+        }
     }
 }

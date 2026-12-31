@@ -48,7 +48,7 @@ final class Icons {
     private final String self;
     private final File folder, remembered;
     private final SharedPreferences prefs;
-    /** How bright the icons are drawn, one of Render.DEEP, BALANCED and BRIGHT. */
+    /** The icon style: one of the Render levels (Deep, Balanced, Bright, Anodized, Original). */
     private volatile int level;
 
     Icons(Context c) {
@@ -58,15 +58,16 @@ final class Icons {
         folder.mkdirs();
         remembered = new File(c.getFilesDir(), "apps.json");
         prefs = c.getSharedPreferences("home", Context.MODE_PRIVATE);
-        level = Math.max(0, Math.min(Render.LEVELS - 1, prefs.getInt("level", Render.STANDARD)));
+        // the choice is kept under a new name: the brightness chosen before the styles existed is not carried over
+        level = Math.max(0, Math.min(Render.LEVELS - 1, prefs.getInt("look", Render.STANDARD)));
     }
 
     int level() { return level; }
 
-    /** Chooses the brightness for icons drawn from now on, and keeps the choice. */
+    /** Chooses the style for icons drawn from now on, and keeps the choice. */
     void level(int to) {
         level = Math.max(0, Math.min(Render.LEVELS - 1, to));
-        prefs.edit().putInt("level", level).apply();
+        prefs.edit().putInt("look", level).apply();
     }
 
     /** Keeps the list of apps, so the next start can show the home screen before the system has been asked. */
@@ -155,7 +156,7 @@ final class Icons {
 
     /** Gives the app its icon: the saved one, or a new one drawn from the app's own. */
     void draw(App a) {
-        int at = level; // the brightness may be changed while this is being drawn: finish at the one it began with
+        int at = level; // the style may be changed while this is being drawn: finish at the one it began with
         if (load(a, at)) return;
         try {
             Drawable own = a.info != null ? a.info.loadIcon(packages) : packages.getActivityIcon(a.name);

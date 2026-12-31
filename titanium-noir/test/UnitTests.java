@@ -60,10 +60,11 @@ public class UnitTests {
             check(first >= S * .14 && first <= S * .28, n + ": top edge starts where a 22% corner ends (" + first + ")");
             check(Arrays.equals(out, Render.tile(S, art[i], null)), n + ": same every time");
             if (i < 2 || i == 3) {
-                double[] mean = mean(out);
-                check(mean[0] < 125, n + ": dark overall (" + (int) mean[0] + ")");
-                check(mean[3] >= mean[1], n + ": cool, blue at least as strong as red");
-                check(max(out) >= 150, n + ": has a bright edge to catch the light");
+                int[] titanium = Render.tile(S, art[i], null, Render.BRIGHT);
+                double[] mean = mean(titanium);
+                check(mean[0] < 125, n + ": titanium is dark overall (" + (int) mean[0] + ")");
+                check(mean[3] >= mean[1], n + ": titanium is cool, blue at least as strong as red");
+                check(max(titanium) >= 150, n + ": titanium has a bright edge to catch the light");
             }
             sheet.setRGB(10 + i * S * 2, 10, S, S, art[i], 0, S);
             sheet.setRGB(10 + i * S * 2 + S, 10, S, S, out, 0, S);
@@ -78,38 +79,78 @@ public class UnitTests {
         }
     }
 
-    // ------------------------------------------------------------------ brightness
+    // ------------------------------------------------------------------ styles
 
-    /** The three brightness levels: each one brighter than the one before, and none of them washed out. */
+    /** The five icon styles: the three titanium brightnesses, the anodized colours and the apps' own. */
     private static void brightness() {
         String[] names = {"plate", "ring", "picture", "outline"};
         int[][] art = {plate(), ring(), picture(), outline()};
+        int titanium = Render.BRIGHT + 1;
         for (int i = 0; i < art.length; i++) {
             String n = names[i];
-            double[] level = new double[Render.LEVELS];
+            double[] level = new double[titanium];
             for (int l = 0; l < Render.LEVELS; l++) {
                 int[] out = Render.tile(S, art[i], null, l);
-                level[l] = mean(out)[0];
                 check((out[0] >>> 24) == 0, n + " at " + l + ": corner is see-through");
                 check((out[S / 2 * S + S / 2] >>> 24) == 255, n + " at " + l + ": middle is solid");
                 check(Arrays.equals(out, Render.tile(S, art[i], null, l)), n + " at " + l + ": same every time");
-                double[] c = mean(out);
-                check(c[3] >= c[1], n + " at " + l + ": still cool, blue at least as strong as red");
+                check(Arrays.equals(Render.tile(S, art[i], art[i], l), Render.tile(S, art[i], art[i], l)),
+                        n + " at " + l + ": the front layer is drawn the same every time");
+                if (l < titanium) {
+                    level[l] = mean(out)[0];
+                    double[] c = mean(out);
+                    check(c[3] >= c[1], n + " at " + l + ": titanium is still cool, blue at least as strong as red");
+                }
             }
             System.out.println("brightness " + n + ": deep " + (int) level[0] + ", balanced " + (int) level[1]
                     + ", bright " + (int) level[2]);
-            check(level[0] < level[1] && level[1] < level[2], n + ": each level is brighter than the one before");
+            check(level[0] < level[1] && level[1] < level[2], n + ": each titanium level is brighter than the one before");
             if (i != 2) check(level[Render.BRIGHT] >= level[Render.DEEP] * 1.15, n + ": the brightest is clearly brighter than the deepest");
-            check(level[Render.BRIGHT] < 140, n + ": the brightest is still dark luxury, not washed out (" + (int) level[2] + ")");
+            check(level[Render.BRIGHT] < 140, n + ": the brightest titanium is still dark luxury, not washed out (" + (int) level[2] + ")");
             check(Arrays.equals(Render.tile(S, art[i], null), Render.tile(S, art[i], null, Render.STANDARD)),
-                    n + ": the standard level is the one used by default");
-            check(Arrays.equals(Render.tile(S, art[i], art[i], Render.BRIGHT), Render.tile(S, art[i], art[i], Render.BRIGHT)),
-                    n + ": the front layer is drawn the same every time");
+                    n + ": the standard style is the one used by default");
         }
-        check(Render.STANDARD == Render.BRIGHT, "icons are bright unless the user chooses otherwise");
-        // out-of-range levels must not crash a start: the stored choice could be anything
+        check(Render.STANDARD == Render.ANODIZED, "icons are anodized unless the user chooses otherwise");
+
+        // anodized: each plate takes the colour of its app, and stays a deep jewel tone rather than washed out
+        double[] blue = mean(Render.tile(S, plate(), null, Render.ANODIZED));
+        check(blue[3] > blue[1] * 1.3, "a blue app gets a blue plate (red " + (int) blue[1] + ", blue " + (int) blue[3] + ")");
+        double[] red = mean(Render.tile(S, outline(), null, Render.ANODIZED));
+        check(red[1] > red[3] * 1.3, "a red app gets a red plate (red " + (int) red[1] + ", blue " + (int) red[3] + ")");
+        double[] grey = mean(Render.tile(S, ring(), null, Render.ANODIZED));
+        check(grey[3] >= grey[1], "an app with no colour of its own gets a cool graphite plate");
+        for (int i = 0; i < art.length; i++) {
+            double luma = mean(Render.tile(S, art[i], null, Render.ANODIZED))[0];
+            check(luma > 28 && luma < 150, names[i] + ": anodized is rich but not washed out or black (" + (int) luma + ")");
+        }
+        check(spread(Render.tile(S, plate(), null, Render.ANODIZED)) > 40, "an anodized plate is really coloured, not grey");
+        check(!Arrays.equals(Render.tile(S, plate(), null, Render.ANODIZED), Render.tile(S, plate(), null, Render.BRIGHT)),
+                "anodized and titanium look different");
+
+        // original: the app's own colours, only given the shape and the finish
+        int[] own = Render.tile(S, flat(), null, Render.ORIGINAL);
+        double[] c = mean(own);
+        check(c[3] > c[1] * 1.3, "original keeps the colour of the app (red " + (int) c[1] + ", blue " + (int) c[3] + ")");
+        check((own[0] >>> 24) == 0 && (own[S / 2 * S + S / 2] >>> 24) == 255, "original is shaped like the others");
+        check(mean(Render.tile(S, plate(), null, Render.ORIGINAL))[0] > mean(Render.tile(S, plate(), null, Render.ANODIZED))[0],
+                "original keeps a white plate white, so it is brighter than anodized");
+
+        // out-of-range styles must not crash a start: the stored choice could be anything
         check(Render.tile(S, plate(), null, 7).length == S * S && Render.tile(S, plate(), null, -3).length == S * S,
                 "a level out of range still draws");
+    }
+
+    /** How far apart the strongest and weakest colour channel are, on average: 0 for grey. */
+    private static double spread(int[] px) {
+        double total = 0;
+        int n = 0;
+        for (int p : px) {
+            if ((p >>> 24) < 200) continue;
+            int r = (p >> 16) & 255, g = (p >> 8) & 255, b = p & 255;
+            total += Math.max(r, Math.max(g, b)) - Math.min(r, Math.min(g, b));
+            n++;
+        }
+        return total / Math.max(1, n);
     }
 
     // ------------------------------------------------------------------ springs
@@ -125,6 +166,33 @@ public class UnitTests {
         check(peak > 1.01f && peak < 1.15f, "a damping of .7 overshoots a little (" + peak + ")");
         check(calm < 1.002f, "a damping near 1 does not overshoot (" + calm + ")");
         check(Math.abs(Spring.settle(.6f, .9f) - 1f) < .01f, "it is nearly at rest well before the end");
+
+        // the cascade: the lower the row, the further it trails a page that is being swiped, and all of them settle
+        float[] trail = new float[6];
+        Spring.Mass[] rows = new Spring.Mass[6];
+        for (int i = 0; i < rows.length; i++) rows[i] = new Spring.Mass(Spring.rowStiffness(i), Spring.ROW_RATIO);
+        float finger = 0, swing = 0;
+        for (int frame = 0; frame < 48; frame++) { // 0.8 s of a swipe at two pages a second
+            finger += 2f / 60;
+            for (Spring.Mass r : rows) {
+                r.target = finger;
+                r.advance(1f / 60);
+            }
+        }
+        for (int i = 0; i < rows.length; i++) trail[i] = finger - rows[i].x;
+        for (int i = 1; i < rows.length; i++) check(trail[i] > trail[i - 1], "row " + i + " trails further behind than row " + (i - 1));
+        check(trail[0] > 0f && trail[0] < .09f, "the top row hardly trails (" + trail[0] + " pages)");
+        check(trail[5] > .1f && trail[5] < .3f, "the bottom row trails by a visible but small amount (" + trail[5] + " pages)");
+        boolean allRest = false;
+        for (int frame = 0; frame < 120 && !allRest; frame++) { // the finger stops: they catch up and stop
+            allRest = true;
+            for (Spring.Mass r : rows) {
+                if (!r.advance(1f / 60)) allRest = false;
+                swing = Math.max(swing, r.x - finger);
+            }
+        }
+        check(allRest, "the rows come to rest within two seconds of the page stopping");
+        check(swing < .08f, "catching up swings past by a small amount only (" + swing + " pages)");
 
         // the drawer: critically damped, never past either end, comes to rest quickly
         Spring.Mass drawer = new Spring.Mass(380f, 1f);

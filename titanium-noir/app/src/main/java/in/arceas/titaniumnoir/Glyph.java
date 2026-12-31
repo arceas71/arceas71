@@ -10,7 +10,8 @@ import android.view.View;
 /** A few small line pictures, drawn in code so they stay sharp at any size. */
 final class Glyph extends View {
     static final int SEARCH = 0, GEAR = 1, CROSS = 2, PLUS = 3, MINUS = 4,
-            INFO = 5, TRASH = 6, REMOVE = 7, ADD = 8, EDIT = 9, RESIZE = 10, WIDGET = 11, OPEN = 12, IMAGE = 13, SUN = 14;
+            INFO = 5, TRASH = 6, REMOVE = 7, ADD = 8, EDIT = 9, RESIZE = 10, WIDGET = 11, OPEN = 12, IMAGE = 13, SUN = 14,
+            CHECK = 15, HOME = 16, REFRESH = 17, SWIPE = 18, PALETTE = 19, DROP = 20;
 
     private final Paint paint = new Paint(Paint.ANTI_ALIAS_FLAG);
     private final Path path = new Path();
@@ -158,6 +159,72 @@ final class Glyph extends View {
                     float cos = (float) Math.cos(a), sin = (float) Math.sin(a);
                     c.drawLine(x + cos * s * .28f, y + sin * s * .28f, x + cos * s * .4f, y + sin * s * .4f, paint);
                 }
+                break;
+            case CHECK:
+                paint.setStrokeWidth(s * .1f);
+                path.reset();
+                path.moveTo(x - s * .25f, y + s * .02f);
+                path.lineTo(x - s * .06f, y + s * .2f);
+                path.lineTo(x + s * .27f, y - s * .18f);
+                c.drawPath(path, paint);
+                break;
+            case HOME:
+                paint.setStrokeWidth(s * .08f);
+                path.reset();
+                path.moveTo(x - s * .38f, y - s * .02f);
+                path.lineTo(x, y - s * .36f);
+                path.lineTo(x + s * .38f, y - s * .02f);
+                c.drawPath(path, paint);
+                path.reset();
+                path.moveTo(x - s * .27f, y - s * .1f);
+                path.lineTo(x - s * .27f, y + s * .34f);
+                path.lineTo(x + s * .27f, y + s * .34f);
+                path.lineTo(x + s * .27f, y - s * .1f);
+                c.drawPath(path, paint);
+                c.drawLine(x, y + s * .34f, x, y + s * .12f, paint);
+                break;
+            case REFRESH: {
+                paint.setStrokeWidth(s * .08f);
+                float r = s * .3f;
+                box.set(x - r, y - r, x + r, y + r);
+                c.drawArc(box, -60, 280, false, paint);
+                double a = Math.toRadians(220);
+                float ex = x + (float) Math.cos(a) * r, ey = y + (float) Math.sin(a) * r;
+                float tx = (float) -Math.sin(a), ty = (float) Math.cos(a), head = s * .15f;
+                for (int side = -1; side <= 1; side += 2) {
+                    double t = Math.toRadians(35 * side);
+                    float bx = tx * (float) Math.cos(t) - ty * (float) Math.sin(t), by = tx * (float) Math.sin(t) + ty * (float) Math.cos(t);
+                    c.drawLine(ex, ey, ex - bx * head, ey - by * head, paint);
+                }
+                break;
+            }
+            case SWIPE:
+                paint.setStrokeWidth(s * .08f);
+                c.drawLine(x - s * .36f, y, x + s * .36f, y, paint);
+                for (int side = -1; side <= 1; side += 2) {
+                    c.drawLine(x + side * s * .36f, y, x + side * s * .22f, y - s * .14f, paint);
+                    c.drawLine(x + side * s * .36f, y, x + side * s * .22f, y + s * .14f, paint);
+                }
+                break;
+            case PALETTE:
+                paint.setStrokeWidth(s * .08f);
+                c.drawCircle(x, y, s * .38f, paint);
+                paint.setStyle(Paint.Style.FILL);
+                c.drawCircle(x - s * .14f, y - s * .1f, s * .05f, paint);
+                c.drawCircle(x + s * .1f, y - s * .16f, s * .05f, paint);
+                c.drawCircle(x + s * .2f, y + s * .06f, s * .05f, paint);
+                c.drawCircle(x - s * .1f, y + s * .14f, s * .05f, paint);
+                paint.setStyle(Paint.Style.STROKE);
+                break;
+            case DROP:
+                paint.setStrokeWidth(s * .08f);
+                path.reset();
+                path.moveTo(x, y - s * .4f);
+                path.cubicTo(x + s * .1f, y - s * .22f, x + s * .3f, y - s * .08f, x + s * .3f, y + s * .12f);
+                box.set(x - s * .3f, y - s * .18f, x + s * .3f, y + s * .42f);
+                path.arcTo(box, 0, 180);
+                path.cubicTo(x - s * .3f, y - s * .08f, x - s * .1f, y - s * .22f, x, y - s * .4f);
+                c.drawPath(path, paint);
                 break;
             default:
                 c.drawLine(x - s * .26f, y, x + s * .26f, y, paint);

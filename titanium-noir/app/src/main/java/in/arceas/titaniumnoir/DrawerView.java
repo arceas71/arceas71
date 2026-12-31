@@ -41,7 +41,7 @@ final class DrawerView extends FrameLayout {
     private final Listener listener;
     private final EditText search;
     private final GridView grid;
-    private final TextView bubble;
+    private final TextView bubble, title;
     private final BaseAdapter adapter;
     private final List<Icons.App> all = new ArrayList<>(), shown = new ArrayList<>();
     /** The parts that are not the grid: they come in first when the drawer opens. */
@@ -57,7 +57,7 @@ final class DrawerView extends FrameLayout {
         super(c);
         this.m = m;
         this.listener = listener;
-        setBackgroundColor(0x8007090F);
+        setBackground(Ui.backdrop());
         setClickable(true);
 
         int top = Math.max(m.px(74), m.statusBar + m.px(12));
@@ -66,14 +66,12 @@ final class DrawerView extends FrameLayout {
         search.setHint("Enter an app name");
         search.setSingleLine();
         search.setTextSize(TypedValue.COMPLEX_UNIT_PX, m.px(21));
-        search.setTextColor(0xFFEEF3FA);
-        search.setHintTextColor(0xFF9AA6B8);
+        search.setTextColor(Ui.TEXT);
+        search.setHintTextColor(Ui.dim);
+        search.setHighlightColor(Ui.alpha(Ui.accent, .35f));
         search.setImeOptions(EditorInfo.IME_ACTION_GO);
         search.setInputType(InputType.TYPE_CLASS_TEXT | InputType.TYPE_TEXT_FLAG_NO_SUGGESTIONS);
-        GradientDrawable pill = new GradientDrawable(GradientDrawable.Orientation.TL_BR, new int[]{0xCC232B36, 0xCC0B1020});
-        pill.setCornerRadius(m.px(34));
-        pill.setStroke(Math.max(1, m.px(1.5f)), 0x664E627B);
-        search.setBackground(pill);
+        search.setBackground(Ui.pill(.9f));
         search.setPadding(m.px(78), 0, m.px(24), 0);
         search.addTextChangedListener(new TextWatcher() {
             @Override public void beforeTextChanged(CharSequence s, int a, int b, int d) { }
@@ -95,29 +93,32 @@ final class DrawerView extends FrameLayout {
         addView(search, sp);
         head.add(search);
 
-        Glyph magnifier = new Glyph(c, Glyph.SEARCH, 0xFFB8C4D6);
+        Glyph magnifier = new Glyph(c, Glyph.SEARCH, Ui.accent);
         LayoutParams mp = new LayoutParams(m.px(40), m.px(40));
         mp.leftMargin = m.px(60);
         mp.topMargin = top + m.px(14);
         addView(magnifier, mp);
         head.add(magnifier);
 
-        Glyph gear = new Glyph(c, Glyph.GEAR, 0xFFD2DEED);
-        gear.setPadding(m.px(14), m.px(14), m.px(14), m.px(14));
+        Glyph gear = new Glyph(c, Glyph.GEAR, Ui.accent);
+        gear.setPadding(m.px(18), m.px(18), m.px(18), m.px(18));
+        gear.setBackground(Ui.pill(.9f));
         gear.setOnClickListener(v -> {
             hideKeyboard();
             listener.settings();
         });
-        LayoutParams gp = new LayoutParams(m.px(76), m.px(76));
-        gp.leftMargin = m.px(620);
-        gp.topMargin = top - m.px(4);
+        LayoutParams gp = new LayoutParams(m.px(68), m.px(68));
+        gp.leftMargin = m.px(624);
+        gp.topMargin = top;
         addView(gear, gp);
         head.add(gear);
 
-        TextView title = new TextView(c);
-        title.setText("All apps");
-        title.setTextSize(TypedValue.COMPLEX_UNIT_PX, m.px(20));
-        title.setTextColor(0xFFB4BCC8);
+        title = new TextView(c);
+        title.setText("ALL APPS");
+        title.setTextSize(TypedValue.COMPLEX_UNIT_PX, m.px(15));
+        title.setTextColor(Ui.light);
+        title.setLetterSpacing(.16f);
+        title.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
         LayoutParams tp = new LayoutParams(-2, -2);
         tp.leftMargin = m.px(46);
         tp.topMargin = top + m.px(120);
@@ -173,14 +174,11 @@ final class DrawerView extends FrameLayout {
 
         bubble = new TextView(c);
         bubble.setTextSize(TypedValue.COMPLEX_UNIT_PX, m.px(46));
-        bubble.setTextColor(0xFFFFFFFF);
+        bubble.setTextColor(Ui.accent);
         bubble.setGravity(Gravity.CENTER);
         bubble.setTypeface(Typeface.create("sans-serif-medium", Typeface.NORMAL));
-        GradientDrawable b = new GradientDrawable();
-        b.setColor(0xE6232B36);
-        b.setCornerRadius(m.px(26));
-        b.setStroke(Math.max(1, m.px(1.5f)), 0x884E627B);
-        bubble.setBackground(b);
+        bubble.setBackground(Ui.glass(m.px(34)));
+        bubble.setElevation(m.px(16));
         bubble.setVisibility(GONE);
         LayoutParams bp = new LayoutParams(m.px(104), m.px(104), Gravity.CENTER);
         addView(bubble, bp);
@@ -194,6 +192,7 @@ final class DrawerView extends FrameLayout {
     void setApps(List<Icons.App> apps) {
         all.clear();
         all.addAll(apps);
+        title.setText(all.isEmpty() ? "ALL APPS" : "ALL APPS  \u00B7  " + all.size());
         filter();
     }
 
@@ -246,7 +245,11 @@ final class DrawerView extends FrameLayout {
         int columns = Math.max(1, grid.getNumColumns());
         for (int i = 0; i < grid.getChildCount(); i++) {
             int row = i / columns, column = i % columns;
-            Motion.rise(grid.getChildAt(i), m.px(54), .84f, 50 + row * 40L + column * 16L, 440);
+            View tile = grid.getChildAt(i);
+            long delay = 50 + row * 42L + column * 18L;
+            Motion.rise(tile, m.px(60), .8f, delay, 480);
+            // a glint runs over each icon as it comes to rest
+            if (tile instanceof Tile) ((Tile) tile).shine(delay + 330);
         }
     }
 
@@ -303,8 +306,11 @@ final class DrawerView extends FrameLayout {
 
         @Override protected void onDraw(Canvas c) {
             float pitch = getHeight() / 27f;
+            float size = m.px(17);
             for (int i = 0; i < 27; i++) {
-                paint.setColor(i == active ? 0xFFFFFFFF : 0xFFB0B9C6);
+                boolean on = i == active;
+                paint.setColor(on ? Ui.accent : Ui.alpha(Ui.soft, .82f));
+                paint.setTextSize(on ? size * 1.35f : size);
                 c.drawText(String.valueOf(LETTERS.charAt(i)), getWidth() / 2f, (i + .5f) * pitch + paint.getTextSize() * .35f, paint);
             }
         }
