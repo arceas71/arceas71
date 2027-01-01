@@ -152,7 +152,7 @@ final class Ui {
                     new int[]{alpha(glassLit, .96f * k), alpha(glassMid, .96f * k), alpha(glassFar, .97f * k)},
                     new float[]{0f, .5f, 1f}, Shader.TileMode.CLAMP));
             shine.setShader(new LinearGradient(0, b.top, 0, b.top + b.height() * .6f,
-                    new int[]{alpha(0xFFFFFF, .13f * k), alpha(accent, .035f * k), 0},
+                    new int[]{alpha(0xFFFFFF, .13f * k), alpha(accent, .035f * k), alpha(accent, 0f)},
                     new float[]{0f, .45f, 1f}, Shader.TileMode.CLAMP));
             rim.setStrokeWidth(line);
             rim.setShader(new LinearGradient(b.left, b.top, b.right, b.bottom,
@@ -212,7 +212,7 @@ final class Ui {
             dark.setShader(new LinearGradient(0, b.top, 0, b.bottom,
                     new int[]{alpha(night, .56f), alpha(night, .74f), alpha(night, .90f)}, new float[]{0f, .5f, 1f}, Shader.TileMode.CLAMP));
             wash.setShader(new android.graphics.RadialGradient(b.left + b.width() * .2f, b.top, b.height() * .62f,
-                    new int[]{alpha(accent, .24f), alpha(accent, .07f), 0}, new float[]{0f, .45f, 1f}, Shader.TileMode.CLAMP));
+                    new int[]{alpha(accent, .24f), alpha(accent, .07f), alpha(accent, 0f)}, new float[]{0f, .45f, 1f}, Shader.TileMode.CLAMP));
         }
 
         @Override public void draw(Canvas c) {

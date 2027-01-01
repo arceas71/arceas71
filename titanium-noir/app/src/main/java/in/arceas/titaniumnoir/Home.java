@@ -80,6 +80,7 @@ final class Home extends FrameLayout {
         for (int i = 0; i < rows.length; i++) rows[i] = new Spring.Mass(Spring.rowStiffness(i), Spring.ROW_RATIO);
         wallpapers = WallpaperManager.getInstance(a);
         strip = new FrameLayout(a);
+        strip.setClipChildren(false); // the cascade moves icons past the edge of their page, and they must not be cut there
         addView(strip, new LayoutParams(m.w * Metrics.PAGES, -1));
         for (int i = 0; i < pages.length; i++) {
             pages[i] = new Page(a);

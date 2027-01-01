@@ -5,8 +5,85 @@
 P=in.arceas.titaniumnoir
 mkdir -p out
 
+# Every call to the phone has a time limit, so an emulator that stops answering cannot hang the run for good.
+# (One did: it died, and "adb logcat -d" then waited for a phone that was never coming back, for 49 minutes.)
+ADB=$(command -v adb)
+adb() {
+  timeout -k 3 "${ADB_LIMIT:-60}" "$ADB" "$@"
+  local rc=$?
+  if [ "$rc" -eq 124 ] || [ "$rc" -eq 137 ]; then echo "$(date +%T) timed out: adb $*" >> out/stalls.txt; fi
+  return "$rc"
+}
+
 say() { echo "$(date +%T) $*" | tee -a out/steps.txt; }
-shot() { adb exec-out screencap -p > "out/$1.png"; say "shot $1"; }
+
+# What the phone and the launcher are doing, kept for when something goes wrong.
+diag() { # name
+  {
+    echo "== $1 $(date +%T)"
+    adb shell top -b -n 1 -m 8 2>&1 | head -20
+    adb shell dumpsys meminfo $P 2>&1 | head -30
+    adb shell dumpsys gfxinfo $P 2>&1 | head -24
+  } >> out/diag.txt 2>&1
+}
+
+# Stops the run early, keeping everything learned so far, when the emulator has died or stopped answering.
+FINISHING=0
+bail() { # why
+  [ "$FINISHING" = 1 ] && return 0
+  FINISHING=1
+  say "STOP: $1"
+  echo "$1" > out/bail.txt
+  {
+    echo "== free"; free -m
+    echo "== processes"; ps -eo pid,rss,pcpu,comm --sort=-rss | head -12
+    echo "== kernel log"; timeout 20 sudo -n dmesg 2>&1 | tail -80
+  } > out/host_at_stop.txt 2>&1
+  if [ "$(timeout 10 "$ADB" get-state 2>&1)" = device ]; then
+    diag at_stop
+    adb logcat -d -t 1500 > out/logcat_at_stop.txt 2>&1
+    launcher_log > out/log.txt 2>&1
+    echo stalled > out/alive.txt
+  else
+    echo "emulator died" > out/alive.txt
+  fi
+  stop_background
+  exit 0
+}
+trap 'bail "the run was stopped from outside"' TERM INT
+
+stop_background() {
+  pkill -f "logcat -v threadtime" 2>/dev/null
+  [ -n "$SAMPLER" ] && kill "$SAMPLER" 2>/dev/null
+  return 0
+}
+trap stop_background EXIT
+
+# A picture that is empty, or that the phone could not give, is counted. Three in a row end the run.
+SHOT_FAILS=0
+shot() {
+  local size rc state
+  if [ "$FINISHING" = 0 ]; then
+    state=$(timeout 15 "$ADB" get-state 2>&1)
+    if [ "$state" != device ]; then
+      sleep 6
+      state=$(timeout 15 "$ADB" get-state 2>&1)
+      [ "$state" != device ] && bail "the emulator is gone ($state)"
+    fi
+    if [ -s out/stalls.txt ] && [ "$(wc -l < out/stalls.txt)" -ge 4 ]; then bail "the phone keeps not answering"; fi
+  fi
+  adb exec-out screencap -p > "out/$1.png" 2>> out/adb_errors.txt
+  rc=$?
+  size=$(stat -c %s "out/$1.png" 2>/dev/null || echo 0)
+  if [ "$rc" -ne 0 ] || [ "$size" -lt 2000 ]; then
+    SHOT_FAILS=$((SHOT_FAILS + 1))
+    say "shot $1 FAILED (rc=$rc, $size bytes)"
+    [ "$SHOT_FAILS" -ge 3 ] && bail "three pictures in a row failed"
+  else
+    SHOT_FAILS=0
+    say "shot $1"
+  fi
+}
 swipe() { adb shell input swipe "$@"; sleep 1.6; }
 key() { adb shell input keyevent "$1"; sleep 1.2; }
 focus() { adb shell dumpsys window | grep -m1 mCurrentFocus; }
@@ -109,8 +186,8 @@ restart_launcher() {
 
 say "install"
 {
-  adb install -r TitaniumNoir.apk
-  adb install -r fixture.apk
+  ADB_LIMIT=240 adb install -r TitaniumNoir.apk
+  ADB_LIMIT=240 adb install -r fixture.apk
   adb shell wm size 720x1600
   adb shell wm density 320
   adb shell cmd overlay enable com.android.internal.systemui.navbar.gestural
@@ -124,6 +201,12 @@ say "install"
 sleep 6
 
 adb logcat -c
+# While the run goes on: what the phone says (warnings, and the launcher's own lines), and how much memory the
+# computer running the emulator has. If the emulator dies, this is what is left to read.
+( timeout 3300 "$ADB" logcat -v threadtime '*:W' TitaniumNoir:I art:I ActivityManager:I 2>&1 | head -c 15000000 > out/logcat_full.txt ) &
+( while sleep 4; do echo "$(date +%T) $(free -m | awk '/^Mem:/ {print "used=" $3 " avail=" $7}') emulator_rss_kb=$(ps -eo rss,comm | awk '/qemu/ {print $1; exit}')"; done > out/hostmem.txt 2>&1 ) &
+SAMPLER=$!
+say "this computer: $(nproc) cpus, $(free -m | awk '/^Mem:/ {print $2}') MB"
 # Start it the way the Home button does, as a phone that has it as its home app would.
 adb shell am start -W -a android.intent.action.MAIN -c android.intent.category.HOME >> out/install.txt 2>&1
 for i in $(seq 1 10); do
@@ -182,6 +265,14 @@ shot 01_welcome
 tap "Later"
 shot 02_home
 adb shell uiautomator dump /sdcard/ui.xml >/dev/null 2>&1 && adb shell cat /sdcard/ui.xml | sed 's/>/>\n/g' > out/ui_home.txt
+
+# The drawer once, right away. If the emulator dies here it is the drawer itself; if it only dies at the later
+# drawer step, it is something that came between.
+swipe 600 "$(cy 2)" 600 $((TOP / 2 + 120)) 250
+shot 02a_drawer_first
+key KEYCODE_HOME
+key KEYCODE_HOME
+shot 02b_home_after_drawer
 
 # Pages
 swipe 600 "$(cy 2)" 120 "$(cy 2)" 250
@@ -262,7 +353,9 @@ if at Google; then
 fi
 
 # The drawer
+diag before_drawer
 swipe 600 "$(cy 2)" 600 $((TOP / 2 + 120)) 250
+diag after_drawer
 shot 18_drawer
 if tap "Enter an app name"; then
   adb shell input text ch

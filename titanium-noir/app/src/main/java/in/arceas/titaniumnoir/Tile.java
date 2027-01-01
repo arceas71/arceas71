@@ -156,7 +156,7 @@ final class Tile extends View {
         double tilt = Math.toRadians(22);
         float cx = box.left - w * .5f - s * .45f + (s + w + s * .9f) * glint, cy = box.centerY();
         if (bandShader == null) {
-            bandShader = new LinearGradient(0, 0, 1, 0, new int[]{0, Ui.alpha(0xFFFFFF, .06f), Ui.alpha(0xFFFFFF, .5f), Ui.alpha(0xFFFFFF, .06f), 0},
+            bandShader = new LinearGradient(0, 0, 1, 0, new int[]{Ui.alpha(0xFFFFFF, 0f), Ui.alpha(0xFFFFFF, .06f), Ui.alpha(0xFFFFFF, .5f), Ui.alpha(0xFFFFFF, .06f), Ui.alpha(0xFFFFFF, 0f)},
                     new float[]{0f, .25f, .5f, .75f, 1f}, Shader.TileMode.CLAMP);
         }
         bandPlace.setScale(w, 1f);
@@ -225,9 +225,11 @@ final class Tile extends View {
     private void drawFolder(Canvas c) {
         float s = box.width(), r = s * .22f;
         paint.setStyle(Paint.Style.FILL);
-        paint.setColor(Ui.alpha(Ui.light, .20f));
+        paint.setShader(new LinearGradient(box.left, box.top, box.right, box.bottom,
+                new int[]{Ui.alpha(Ui.light, .36f), Ui.alpha(Ui.accent, .14f)}, null, Shader.TileMode.CLAMP));
         c.drawRoundRect(box, r, r, paint);
-        paint.setColor(Ui.alpha(Ui.light, .38f));
+        paint.setShader(null);
+        paint.setColor(Ui.alpha(Ui.light, .5f));
         paint.setStyle(Paint.Style.STROKE);
         paint.setStrokeWidth(Math.max(1, s * .014f));
         c.drawRoundRect(box, r, r, paint);

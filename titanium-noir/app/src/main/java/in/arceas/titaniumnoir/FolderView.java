@@ -107,7 +107,7 @@ final class FolderView extends FrameLayout {
             scroll.addView(grid, new ViewGroup.LayoutParams(-1, -2));
             card.addView(scroll, new LinearLayout.LayoutParams(-1, m.px(160 * 3)));
         } else {
-            card.addView(grid, new LinearLayout.LayoutParams(-2, -2));
+            card.addView(grid, new LinearLayout.LayoutParams(m.px(552), -2));
         }
         addView(card, new LayoutParams(m.px(588), -2));
     }
