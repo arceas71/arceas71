@@ -70,6 +70,9 @@ jobs:
           target: google_apis
           profile: pixel_5
           ram-size: 3072M
+          # The old software GL path (swiftshader_indirect) crashed the emulator itself, twice, in its render thread
+          # while the drawer was animating (the kernel log said "RenderThread segfault"). This is the ANGLE one.
+          emulator-options: -no-window -gpu swangle_indirect -no-snapshot -noaudio -no-boot-anim
           disable-animations: false
           script: bash titanium-noir/test/shot.sh
 
