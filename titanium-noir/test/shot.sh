@@ -553,12 +553,13 @@ shot 47_after_notifications
 level_to() { # name [picture-name]
   local before i
   before=$(launcher_log | grep -c "icons ready")
-  open_tool 2 "$2"
+  open_tool 2
   if ! at "$1"; then
     say "the style sheet did not open, trying once more"
     key KEYCODE_HOME
-    open_tool 2 "$2"
+    open_tool 2
   fi
+  [ -n "$2" ] && shot "$2"
   tap "$1" || return 1
   for i in $(seq 1 60); do
     [ "$(launcher_log | grep -c "icons ready")" -gt "$before" ] && break
@@ -638,13 +639,14 @@ adb shell input swipe 120 "$(cy 2)" 600 "$(cy 2)" 250
 sleep 5
 
 # The other page effects, chosen in Settings, Page effect. Choosing one shows it at once by turning a page and back.
-effect_to() { # effect-name picture-name
+effect_to() { # effect-name picture-name [sheet-picture-name]
   adb shell input swipe 580 "$(cy 0)" 580 "$(cy 0)" 1600
   sleep 4
   adb shell input tap "$(tool_x 3)" "$BAR_Y"
   sleep 4
   tap "Page effect" || return 1
   sleep 3
+  [ -n "$3" ] && shot "$3"
   tap "$1" || return 1
   frames "$2" 8
   sleep 8
@@ -662,14 +664,15 @@ sleep 6
 adb shell input swipe 120 "$(cy 2)" 600 "$(cy 2)" 250
 sleep 6
 effect_to Fold 68f_fold_demo
-effect_to Cascade 68c_cascade_demo
+effect_to Cascade 68c_cascade_demo 68c_effect_sheet
 sleep 4
 
 # Editing: hold on empty space and the pages shrink while the tools come up; the Back key puts it away.
 adb shell input swipe 580 "$(cy 0)" 580 "$(cy 0)" 1800 &
+HOLDING=$!
 sleep 0.6
 frames 75_edit_opening 6
-wait
+wait $HOLDING
 sleep 4
 shot 75_edit_open
 adb shell input keyevent KEYCODE_BACK
