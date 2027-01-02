@@ -224,8 +224,17 @@ final class Menus {
 
     // ------------------------------------------------------------------ settings and first run
 
+    /** The version of this build, so it is easy to see which one is installed. */
+    private String version() {
+        try {
+            return " " + a.getPackageManager().getPackageInfo(a.getPackageName(), 0).versionName;
+        } catch (Exception e) {
+            return "";
+        }
+    }
+
     void settings() {
-        show(open(null, 580).title("Titanium Noir")
+        show(open(null, 580).title("Titanium Noir" + version())
                 .row(Glyph.WIDGET, "Set up my widgets", a::beginSetup)
                 .row(Glyph.PALETTE, "Icon style", this::iconStyle)
                 .row(Glyph.DROP, "Accent colour", this::accents)

@@ -261,6 +261,10 @@ open_tool() { # tool-number [picture-name]
   sleep 2
 }
 
+# The emulator's own launcher can be "not responding" while this one takes over; let it wait.
+for i in 1 2 3; do
+  [ -n "$(where 'Pixel Launcher')" ] && tap "Wait"
+done
 shot 01_welcome
 tap "Later"
 shot 02_home

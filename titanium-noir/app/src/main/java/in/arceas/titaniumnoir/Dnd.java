@@ -138,7 +138,11 @@ final class Dnd {
     private void start(View view, Bitmap picture, int pw, int ph, float tx, float ty) {
         held = view;
         moved = false;
-        haveOrigin = false;
+        // Movement is measured from where the finger was at the hold, not from the first drag event: on a slow
+        // phone (or after a quick flick) that event can already be far away, and the drag would count as not moved.
+        originX = a.root.touchX();
+        originY = a.root.touchY();
+        haveOrigin = true;
         menuUp = false;
         placed = false;
         flip = 0;
