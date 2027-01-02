@@ -1,0 +1,10 @@
+01-02 15:19:06.291  3895  3895 I TitaniumNoir: shortcuts for Calendar: 2
+01-02 15:19:13.412  3895  3895 I TitaniumNoir: shortcuts for Calendar: 2
+01-02 15:19:18.613  3895  3895 I TitaniumNoir: shortcuts for Calendar: 2
+01-02 15:19:38.706  3895  3895 I TitaniumNoir: shortcuts for Calendar: 2
+01-02 15:19:47.977  3895  3895 I TitaniumNoir: shortcuts for Calendar: 2
+01-02 15:19:55.501  3895  3895 I TitaniumNoir: shortcuts for Settings: 3
+01-02 15:20:54.962  3895  3895 I TitaniumNoir: shortcuts for Maps: 2
+01-02 15:21:10.454  3895  3895 I TitaniumNoir: shortcuts for YouTube: 4
+01-02 15:22:50.144  3895  3895 I TitaniumNoir: shortcuts for Maps: 2
+01-02 15:22:54.647  3895  3895 I TitaniumNoir: shortcut Home of com.google.android.apps.maps started

@@ -1,0 +1,1 @@
+01-02 15:20:02.898  3895  3895 I TitaniumNoir: folder card at 66,622 size 588x264 on a screen 720x1600, growing out of [307,743][413,849]

@@ -1,0 +1,6 @@
+01-02 15:21:29.055  3895  3895 I TitaniumNoir: hold on empty space at 580,271
+01-02 15:21:29.055  3895  3895 I TitaniumNoir: editing the home screen
+01-02 15:21:31.937  3895  3895 I TitaniumNoir: done editing the home screen
+01-02 15:21:34.139  3895  3895 I TitaniumNoir: hold on empty space at 580,271
+01-02 15:21:34.139  3895  3895 I TitaniumNoir: editing the home screen
+01-02 15:21:36.948  3895  3895 I TitaniumNoir: done editing the home screen

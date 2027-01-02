@@ -1,0 +1,11 @@
+01-02 15:19:06.318  3895  3895 I TitaniumNoir: menu card at 185,703 size 350x361 above the icon at [292,1076][428,1251] on a screen 720x1600
+01-02 15:19:13.437  3895  3895 I TitaniumNoir: menu card at 185,703 size 350x361 above the icon at [292,1076][428,1251] on a screen 720x1600
+01-02 15:19:18.665  3895  3895 I TitaniumNoir: menu card at 185,703 size 350x361 above the icon at [292,1076][428,1251] on a screen 720x1600
+01-02 15:19:38.723  3895  3895 I TitaniumNoir: menu card at 185,703 size 350x361 above the icon at [292,1076][428,1251] on a screen 720x1600
+01-02 15:19:47.988  3895  3895 I TitaniumNoir: menu card at 185,353 size 350x361 above the icon at [292,726][428,901] on a screen 720x1600
+01-02 15:19:55.570  3895  3895 I TitaniumNoir: menu card at 321,637 size 350x427 above the icon at [428,1076][564,1251] on a screen 720x1600
+01-02 15:20:55.033  3895  3895 I TitaniumNoir: menu card at 48,833 size 350x361 below the icon at [158,655][289,821] on a screen 720x1600
+01-02 15:21:10.509  3895  3895 I TitaniumNoir: menu card at 310,316 size 350x493 above the icon at [420,821][551,987] on a screen 720x1600
+01-02 15:21:22.265  3895  3895 I TitaniumNoir: menu card at 185,562 size 350x152 above the icon at [292,726][428,901] on a screen 720x1600
+01-02 15:22:50.170  3895  3895 I TitaniumNoir: menu card at 48,833 size 350x361 below the icon at [158,655][289,821] on a screen 720x1600
+01-02 15:25:08.049 10504 10504 I TitaniumNoir: menu card at 20,1127 size 350x295 above the icon at [20,1434][156,1540] on a screen 720x1600

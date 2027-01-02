@@ -1,0 +1,6 @@
+01-02 15:18:10.068  3895  3895 I TitaniumNoir: icon style 3 at start
+01-02 15:23:44.034  3895  3895 I TitaniumNoir: icon style changed to 0
+01-02 15:23:58.011  3895  3895 I TitaniumNoir: icon style changed to 1
+01-02 15:24:17.926  3895  3895 I TitaniumNoir: icon style changed to 2
+01-02 15:24:31.446  3895  3895 I TitaniumNoir: icon style changed to 4
+01-02 15:24:44.921  3895  3895 I TitaniumNoir: icon style changed to 3

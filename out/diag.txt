@@ -1,0 +1,136 @@
+== before_drawer 15:20:33
+Tasks: 317 total,   1 running, 316 sleeping,   0 stopped,   0 zombie
+  Mem:  3042468K total,  2878904K used,   163564K free,    47060K buffers
+ Swap:  2281844K total,   254976K used,  2026868K free,  1193484K cached
+200%cpu  15%user  46%nice  54%sys  85%idle   0%iow   0%irq   0%sirq   0%host
+  PID USER         PR  NI VIRT  RES  SHR S[%CPU] %MEM     TIME+ ARGS
+ 7401 u0_a120      20   0  13G 219M 148M S 88.4   7.3   0:09.07 com.google.android.gms.persistent
+  485 system       18  -2  15G 294M 211M S 30.7   9.9   0:53.95 system_server
+ 8101 shell        20   0  10G 4.9M 4.0M R  3.8   0.1   0:00.01 top -b -n 1 -m 8
+  310 system       20   0  10G 4.4M 4.3M S  3.8   0.1   0:01.33 android.hardware.sensors@2.1-service.multihal
+   41 root         20   0    0    0    0 I  3.8   0.0   0:02.95 [kworker/1:1-events]
+   14 root         -2   0    0    0    0 I  3.8   0.0   0:00.50 [rcu_preempt]
+ 7714 u0_a120      20   0  13G 117M  88M S  0.0   3.9   0:00.13 com.google.android.gms.ui
+ 7543 prng_seeder  20   0  10G 5.8M 5.0M S  0.0   0.1   0:00.00 prng_seeder
+Applications Memory Usage (in Kilobytes):
+Uptime: 218898 Realtime: 218898
+
+** MEMINFO in pid 3895 [in.arceas.titaniumnoir] **
+                   Pss  Private  Private  SwapPss      Rss     Heap     Heap     Heap
+                 Total    Dirty    Clean    Dirty    Total     Size    Alloc     Free
+                ------   ------   ------   ------   ------   ------   ------   ------
+  Native Heap    19465    19456        0       17    20824    29628    18899     5100
+  Dalvik Heap     3172     3112       24       81     5676     5306     2669     2637
+ Dalvik Other     2272     1008      620        2     4532                           
+        Stack      636      636        0        0      640                           
+       Ashmem        9        0        0        0      532                           
+    Other dev      132        0      132        0      408                           
+     .so mmap     1629      260       68        0    32500                           
+    .jar mmap     2265        0      348        0    36092                           
+    .apk mmap      256        0      132        0     1768                           
+    .ttf mmap       95        0       12        0      388                           
+    .dex mmap      251      248        0        0      788                           
+    .oat mmap       34        0        0        0     2328                           
+    .art mmap     6840     6128      560       26    17564                           
+   Other mmap       33        8        0        0     1372                           
+      Unknown      491      488        0        0      820                           
+        TOTAL    37706    31344     1896      126   126232    34934    21568     7737
+ 
+ App Summary
+                       Pss(KB)                        Rss(KB)
+                        ------                         ------
+           Java Heap:     9800                          23240
+         Native Heap:    19456                          20824
+                Code:     1100                          75144
+Applications Graphics Acceleration Info:
+Uptime: 218977 Realtime: 218977
+
+** Graphics info for pid 3895 [in.arceas.titaniumnoir] **
+
+Stats since: 75331091355ns
+Total frames rendered: 324
+Janky frames: 309 (95.37%)
+Janky frames (legacy): 293 (90.43%)
+50th percentile: 350ms
+90th percentile: 600ms
+95th percentile: 700ms
+99th percentile: 1000ms
+Number Missed Vsync: 194
+Number High input latency: 14
+Number Slow UI thread: 120
+Number Slow bitmap uploads: 25
+Number Slow issue draw commands: 309
+Number Frame deadline missed: 309
+Number Frame deadline missed (legacy): 288
+HISTOGRAM: 5ms=3 6ms=1 7ms=0 8ms=0 9ms=0 10ms=0 11ms=0 12ms=0 13ms=0 14ms=0 15ms=0 16ms=0 17ms=0 18ms=0 19ms=0 20ms=0 21ms=0 22ms=0 23ms=1 24ms=1 25ms=0 26ms=1 27ms=1 28ms=1 29ms=0 30ms=0 31ms=0 32ms=0 34ms=2 36ms=1 38ms=0 40ms=0 42ms=0 44ms=0 46ms=0 48ms=2 53ms=1 57ms=1 61ms=3 65ms=2 69ms=1 73ms=2 77ms=2 81ms=0 85ms=2 89ms=4 93ms=2 97ms=1 101ms=0 105ms=1 109ms=1 113ms=1 117ms=1 121ms=2 125ms=0 129ms=2 133ms=1 150ms=22 200ms=35 250ms=27 300ms=32 350ms=28 400ms=38 450ms=26 500ms=21 550ms=16 600ms=10 650ms=4 700ms=6 750ms=2 800ms=2 850ms=2 900ms=1 950ms=3 1000ms=2 1050ms=0 1100ms=1 1150ms=0 1200ms=0 1250ms=0 1300ms=1 1350ms=0 1400ms=0 1450ms=0 1500ms=0 1550ms=0 1600ms=1 1650ms=0 1700ms=0 1750ms=0 1800ms=0 1850ms=0 1900ms=0 1950ms=0 2000ms=0 2050ms=0 2100ms=0 2150ms=0 2200ms=0 2250ms=0 2300ms=0 2350ms=0 2400ms=0 2450ms=0 2500ms=0 2550ms=0 2600ms=0 2650ms=0 2700ms=0 2750ms=0 2800ms=0 2850ms=0 2900ms=0 2950ms=0 3000ms=0 3050ms=0 3100ms=0 3150ms=0 3200ms=0 3250ms=0 3300ms=0 3350ms=0 3400ms=0 3450ms=0 3500ms=0 3550ms=0 3600ms=0 3650ms=0 3700ms=0 3750ms=0 3800ms=0 3850ms=0 3900ms=0 3950ms=0 4000ms=0 4050ms=0 4100ms=0 4150ms=0 4200ms=0 4250ms=0 4300ms=0 4350ms=0 4400ms=0 4450ms=0 4500ms=0 4550ms=0 4600ms=0 4650ms=0 4700ms=0 4750ms=0 4800ms=0 4850ms=0 4900ms=0 4950ms=0
+50th gpu percentile: 4950ms
+90th gpu percentile: 4950ms
+95th gpu percentile: 4950ms
+== after_drawer 15:20:36
+Tasks: 317 total,   1 running, 316 sleeping,   0 stopped,   0 zombie
+  Mem:  3042468K total,  2887872K used,   154596K free,    47628K buffers
+ Swap:  2281844K total,   254976K used,  2026868K free,  1194612K cached
+200%cpu  15%user  23%nice 104%sys  15%idle   0%iow   0%irq   0%sirq  73%host
+  PID USER         PR  NI VIRT  RES  SHR S[%CPU] %MEM     TIME+ ARGS
+ 7401 u0_a120      20   0  13G 220M 149M S 46.1   7.3   0:10.46 com.google.android.gms.persistent
+  348 system       -3  -8  11G  18M  14M S 34.6   0.6   0:48.80 surfaceflinger
+  304 system       -3  -8  11G 9.1M 7.7M S 30.7   0.3   0:11.13 android.hardware.graphics.composer@2.4-service
+  485 system       18  -2  15G 286M 212M S 19.2   9.6   0:54.41 system_server
+ 8121 shell        20   0  10G 4.9M 4.2M R  7.6   0.1   0:00.01 top -b -n 1 -m 8
+ 7714 u0_a120      20   0  13G 117M  88M S  0.0   3.9   0:00.13 com.google.android.gms.ui
+ 7543 prng_seeder  20   0  10G 5.8M 5.0M S  0.0   0.1   0:00.00 prng_seeder
+ 7434 u0_a120      20   0  13G 209M 147M S  0.0   7.0   0:02.43 com.google.android.gms
+Applications Memory Usage (in Kilobytes):
+Uptime: 221676 Realtime: 221676
+
+** MEMINFO in pid 3895 [in.arceas.titaniumnoir] **
+                   Pss  Private  Private  SwapPss      Rss     Heap     Heap     Heap
+                 Total    Dirty    Clean    Dirty    Total     Size    Alloc     Free
+                ------   ------   ------   ------   ------   ------   ------   ------
+  Native Heap    19429    19420        0       17    20788    30140    19091     5092
+  Dalvik Heap     6548     1564     4908       13     9092     5205     2619     2586
+ Dalvik Other     2324      988      672        2     4604                           
+        Stack      636      636        0        0      640                           
+       Ashmem        9        0        0        0      532                           
+    Other dev      132        0      132        0      408                           
+     .so mmap     1639      264       68        0    32688                           
+    .jar mmap     2275        0      356        0    36160                           
+    .apk mmap      256        0      132        0     1768                           
+    .ttf mmap      185        0       96        0      484                           
+    .dex mmap      251      248        0        0      788                           
+    .oat mmap       34        0        0        0     2328                           
+    .art mmap     7644     6132     1320       15    18420                           
+   Other mmap       33        8        0        0     1372                           
+      Unknown      491      488        0        0      820                           
+        TOTAL    41933    29748     7684       47   130892    35345    21710     7678
+ 
+ App Summary
+                       Pss(KB)                        Rss(KB)
+                        ------                         ------
+           Java Heap:     9016                          27512
+         Native Heap:    19420                          20788
+                Code:     1180                          75520
+Applications Graphics Acceleration Info:
+Uptime: 221974 Realtime: 221974
+
+** Graphics info for pid 3895 [in.arceas.titaniumnoir] **
+
+Stats since: 75331091355ns
+Total frames rendered: 339
+Janky frames: 324 (95.58%)
+Janky frames (legacy): 307 (90.56%)
+50th percentile: 350ms
+90th percentile: 600ms
+95th percentile: 700ms
+99th percentile: 1000ms
+Number Missed Vsync: 206
+Number High input latency: 14
+Number Slow UI thread: 127
+Number Slow bitmap uploads: 25
+Number Slow issue draw commands: 324
+Number Frame deadline missed: 324
+Number Frame deadline missed (legacy): 302
+HISTOGRAM: 5ms=3 6ms=1 7ms=0 8ms=0 9ms=0 10ms=0 11ms=0 12ms=0 13ms=0 14ms=0 15ms=0 16ms=0 17ms=0 18ms=0 19ms=0 20ms=0 21ms=0 22ms=0 23ms=1 24ms=1 25ms=0 26ms=1 27ms=1 28ms=1 29ms=0 30ms=0 31ms=0 32ms=0 34ms=2 36ms=1 38ms=0 40ms=0 42ms=0 44ms=0 46ms=0 48ms=2 53ms=1 57ms=1 61ms=3 65ms=2 69ms=1 73ms=2 77ms=2 81ms=0 85ms=2 89ms=4 93ms=2 97ms=1 101ms=0 105ms=1 109ms=1 113ms=1 117ms=1 121ms=2 125ms=0 129ms=2 133ms=1 150ms=25 200ms=35 250ms=27 300ms=35 350ms=29 400ms=41 450ms=29 500ms=22 550ms=17 600ms=10 650ms=4 700ms=6 750ms=2 800ms=2 850ms=2 900ms=1 950ms=3 1000ms=2 1050ms=0 1100ms=1 1150ms=0 1200ms=0 1250ms=0 1300ms=1 1350ms=0 1400ms=0 1450ms=0 1500ms=0 1550ms=0 1600ms=1 1650ms=0 1700ms=0 1750ms=0 1800ms=0 1850ms=0 1900ms=0 1950ms=0 2000ms=0 2050ms=0 2100ms=0 2150ms=0 2200ms=0 2250ms=0 2300ms=0 2350ms=0 2400ms=0 2450ms=0 2500ms=0 2550ms=0 2600ms=0 2650ms=0 2700ms=0 2750ms=0 2800ms=0 2850ms=0 2900ms=0 2950ms=0 3000ms=0 3050ms=0 3100ms=0 3150ms=0 3200ms=0 3250ms=0 3300ms=0 3350ms=0 3400ms=0 3450ms=0 3500ms=0 3550ms=0 3600ms=0 3650ms=0 3700ms=0 3750ms=0 3800ms=0 3850ms=0 3900ms=0 3950ms=0 4000ms=0 4050ms=0 4100ms=0 4150ms=0 4200ms=0 4250ms=0 4300ms=0 4350ms=0 4400ms=0 4450ms=0 4500ms=0 4550ms=0 4600ms=0 4650ms=0 4700ms=0 4750ms=0 4800ms=0 4850ms=0 4900ms=0 4950ms=0
+50th gpu percentile: 4950ms
+90th gpu percentile: 4950ms
+95th gpu percentile: 4950ms

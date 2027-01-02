@@ -1,0 +1,2 @@
+01-02 15:23:25.880  3895  3895 I TitaniumNoir: swipe down from 640,621 pulls the notifications
+01-02 15:23:26.049  3895  3895 I TitaniumNoir: notifications pulled down

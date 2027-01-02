@@ -1,0 +1,16 @@
+--------- beginning of main
+01-02 15:18:10.067  3895  3895 I TitaniumNoir: metrics 720x1600 status=145 left=20 top=201 cellW=136 cellH=175 icon=106 dotsY=1321 dockTop=1434
+01-02 15:18:10.068  3895  3895 I TitaniumNoir: icon style 3 at start
+01-02 15:18:10.694  3895  3951 I TitaniumNoir: launcher apps seen 20, packages seen 207
+01-02 15:18:10.941  3895  3895 I TitaniumNoir: new-app dots: 2
+01-02 15:18:10.989  3895  3895 I TitaniumNoir: home ready, apps=20
+01-02 15:18:17.636  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.settings.intelligence
+01-02 15:18:18.705  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.apps.messaging
+01-02 15:18:19.133  3895  3964 I TitaniumNoir: icons ready 20
+01-02 15:18:19.821  3895  3951 I TitaniumNoir: launcher apps seen 20, packages seen 207
+01-02 15:18:20.748  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.googlequicksearchbox
+01-02 15:18:20.748  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.gsf
+01-02 15:18:20.819  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.android.settings
+01-02 15:18:21.091  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.android.traceur
+01-02 15:18:22.066  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.apps.docs
+01-02 15:18:23.152  3895  3951 I TitaniumNoir: launcher apps seen 20, packages seen 207

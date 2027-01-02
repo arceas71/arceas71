@@ -1,0 +1,105 @@
+--------- beginning of main
+01-02 15:18:10.067  3895  3895 I TitaniumNoir: metrics 720x1600 status=145 left=20 top=201 cellW=136 cellH=175 icon=106 dotsY=1321 dockTop=1434
+01-02 15:18:10.068  3895  3895 I TitaniumNoir: icon style 3 at start
+01-02 15:18:10.694  3895  3951 I TitaniumNoir: launcher apps seen 20, packages seen 207
+01-02 15:18:10.941  3895  3895 I TitaniumNoir: new-app dots: 2
+01-02 15:18:10.989  3895  3895 I TitaniumNoir: home ready, apps=20
+01-02 15:18:17.636  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.settings.intelligence
+01-02 15:18:18.705  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.apps.messaging
+01-02 15:18:19.133  3895  3964 I TitaniumNoir: icons ready 20
+01-02 15:18:19.821  3895  3951 I TitaniumNoir: launcher apps seen 20, packages seen 207
+01-02 15:18:20.748  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.googlequicksearchbox
+01-02 15:18:20.748  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.gsf
+01-02 15:18:20.819  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.android.settings
+01-02 15:18:21.091  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.android.traceur
+01-02 15:18:22.066  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.apps.docs
+01-02 15:18:23.152  3895  3951 I TitaniumNoir: launcher apps seen 20, packages seen 207
+01-02 15:18:24.070  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.android.camera2
+01-02 15:18:24.098  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.apps.docs
+01-02 15:18:24.109  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.calendar
+01-02 15:18:24.866  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.android.nfc
+01-02 15:18:25.893  3895  3951 I TitaniumNoir: launcher apps seen 20, packages seen 207
+01-02 15:18:26.172  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.android.remoteprovisioner
+01-02 15:18:27.340  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.apps.maps
+01-02 15:18:27.349  3895  3951 I TitaniumNoir: launcher apps seen 20, packages seen 207
+01-02 15:18:28.391  3895  3951 I TitaniumNoir: launcher apps seen 20, packages seen 207
+01-02 15:18:28.537  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.apps.maps
+01-02 15:18:29.798  3895  3951 I TitaniumNoir: launcher apps seen 20, packages seen 207
+01-02 15:18:30.210  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.apps.messaging
+01-02 15:18:30.233  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.apps.photos
+01-02 15:18:31.243  3895  3951 I TitaniumNoir: launcher apps seen 20, packages seen 207
+01-02 15:18:32.066  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.youtube
+01-02 15:18:32.152  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.android.vending
+01-02 15:18:32.203  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.apps.wellbeing
+01-02 15:18:32.275  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.apps.maps
+01-02 15:18:32.319  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.gms
+01-02 15:18:33.329  3895  3951 I TitaniumNoir: launcher apps seen 20, packages seen 207
+01-02 15:18:33.422  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.gms
+01-02 15:18:34.440  3895  3951 I TitaniumNoir: launcher apps seen 20, packages seen 207
+01-02 15:18:35.536  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.apps.wellbeing
+01-02 15:18:35.740  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.gm
+01-02 15:18:36.727  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.googlequicksearchbox
+01-02 15:18:36.784  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.gm
+01-02 15:18:37.800  3895  3951 I TitaniumNoir: launcher apps seen 20, packages seen 207
+01-02 15:18:38.076  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.permissioncontroller
+01-02 15:18:38.717  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.settings.intelligence
+01-02 15:18:38.757  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.settings.intelligence
+01-02 15:18:38.825  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.gms
+01-02 15:18:38.841  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.projection.gearhead
+01-02 15:18:39.347  3895  3895 I TitaniumNoir: swipe up from 600,621 pulls the drawer
+01-02 15:18:40.137  3895  3895 I TitaniumNoir: drawer let go at 48% with speed 0: opens
+01-02 15:18:40.527  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.setupwizard
+01-02 15:18:40.807  3895  3951 I TitaniumNoir: launcher apps seen 20, packages seen 207
+01-02 15:18:41.931  3895  3951 I TitaniumNoir: launcher apps seen 20, packages seen 207
+01-02 15:18:42.676  3895  3895 I TitaniumNoir: drawer open
+01-02 15:18:43.368  3895  3895 I TitaniumNoir: home pressed
+01-02 15:18:44.882  3895  3895 I TitaniumNoir: home pressed
+01-02 15:18:45.472  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.gms
+01-02 15:18:45.473  3895  3895 I TitaniumNoir: drawer closed
+01-02 15:18:46.532  3895  3951 I TitaniumNoir: launcher apps seen 20, packages seen 207
+01-02 15:18:46.664  3895  3895 I TitaniumNoir: swipe left from 600,621 turns the pages
+01-02 15:18:48.621  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.gms
+01-02 15:18:49.749  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.gms
+01-02 15:18:49.813  3895  3951 I TitaniumNoir: launcher apps seen 20, packages seen 207
+01-02 15:18:50.447  3895  3895 I TitaniumNoir: swipe left from 600,621 turns the pages
+01-02 15:18:51.105  3895  3951 I TitaniumNoir: launcher apps seen 20, packages seen 207
+01-02 15:18:51.115  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.gms
+01-02 15:18:52.534  3895  3951 I TitaniumNoir: launcher apps seen 20, packages seen 207
+01-02 15:18:52.568  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.gms
+01-02 15:18:53.214  3895  3895 I TitaniumNoir: swipe right from 120,621 turns the pages
+01-02 15:18:54.001  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.gms
+01-02 15:18:54.024  3895  3951 I TitaniumNoir: launcher apps seen 20, packages seen 207
+01-02 15:18:55.545  3895  3951 I TitaniumNoir: launcher apps seen 20, packages seen 207
+01-02 15:19:00.348  3895  3895 I TitaniumNoir: home pressed
+01-02 15:19:00.821  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.as
+01-02 15:19:02.362  3895  3951 I TitaniumNoir: launcher apps seen 20, packages seen 207
+01-02 15:19:05.621  3895  3895 I TitaniumNoir: lift from home
+01-02 15:19:06.291  3895  3895 I TitaniumNoir: shortcuts for Calendar: 2
+01-02 15:19:06.308  3895  3895 I TitaniumNoir: picked up, menu open beside it
+01-02 15:19:06.318  3895  3895 I TitaniumNoir: menu card at 185,703 size 350x361 above the icon at [292,1076][428,1251] on a screen 720x1600
+01-02 15:19:07.445  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.gm
+01-02 15:19:08.339  3895  3895 I TitaniumNoir: drop at 360,1162 without moving
+01-02 15:19:08.341  3895  3895 I TitaniumNoir: drag ended, the menu stays
+01-02 15:19:08.713  3895  3951 I TitaniumNoir: launcher apps seen 20, packages seen 207
+01-02 15:19:08.834  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.gms
+01-02 15:19:09.850  3895  3951 I TitaniumNoir: launcher apps seen 20, packages seen 207
+01-02 15:19:09.982  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.gms
+01-02 15:19:11.400  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.gms
+01-02 15:19:11.425  3895  3951 I TitaniumNoir: launcher apps seen 20, packages seen 207
+01-02 15:19:12.793  3895  3895 I TitaniumNoir: lift from home
+01-02 15:19:13.160  3895  3951 I TitaniumNoir: launcher apps seen 20, packages seen 207
+01-02 15:19:13.412  3895  3895 I TitaniumNoir: shortcuts for Calendar: 2
+01-02 15:19:13.429  3895  3895 I TitaniumNoir: picked up, menu open beside it
+01-02 15:19:13.437  3895  3895 I TitaniumNoir: menu card at 185,703 size 350x361 above the icon at [292,1076][428,1251] on a screen 720x1600
+01-02 15:19:13.583  3895  3895 I TitaniumNoir: drop at 360,1162 without moving
+01-02 15:19:13.867  3895  3895 I TitaniumNoir: drag ended, the menu stays
+01-02 15:19:17.847  3895  3895 I TitaniumNoir: lift from home
+01-02 15:19:18.613  3895  3895 I TitaniumNoir: shortcuts for Calendar: 2
+01-02 15:19:18.646  3895  3895 I TitaniumNoir: picked up, menu open beside it
+01-02 15:19:18.665  3895  3895 I TitaniumNoir: menu card at 185,703 size 350x361 above the icon at [292,1076][428,1251] on a screen 720x1600
+01-02 15:19:18.737  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.googlequicksearchbox
+01-02 15:19:18.741  3895  3895 I TitaniumNoir: drop at 360,1162 without moving
+01-02 15:19:19.001  3895  3895 I TitaniumNoir: drag ended, the menu stays
+01-02 15:19:19.266  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.gms
+01-02 15:19:19.734  3895  3895 I TitaniumNoir: package android.intent.action.PACKAGE_CHANGED com.google.android.gms
+01-02 15:19:20.776  3895  3951 I TitaniumNoir: launcher apps seen 20, packages seen 207

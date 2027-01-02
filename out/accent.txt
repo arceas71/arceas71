@@ -1,0 +1,2 @@
+01-02 15:31:26.810 10504 10504 I TitaniumNoir: accent colour Violet
+01-02 15:31:56.402 10504 10504 I TitaniumNoir: accent colour Ice

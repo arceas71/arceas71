@@ -1,0 +1,2 @@
+01-02 15:18:10.941  3895  3895 I TitaniumNoir: new-app dots: 2
+01-02 15:23:11.887  3895  3895 I TitaniumNoir: new-app dots: 0

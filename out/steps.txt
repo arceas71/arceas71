@@ -1,0 +1,118 @@
+15:17:41 install
+15:18:07 this computer: 4 cpus, 15983 MB
+15:18:23 system has 20 launcher apps besides this one, the launcher saw 20 (207 packages)
+15:18:23 grid left=20 top=201 cell=136x175 status=145
+15:18:32 shot 01_welcome
+15:18:34 tapped Later
+15:18:37 shot 02_home
+15:18:43 shot 02a_drawer_first
+15:18:46 shot 02b_home_after_drawer
+15:18:50 shot 03_page2
+15:18:53 shot 04_page3
+15:18:58 shot 05_back_on_page1
+15:19:00 no 'Calendar' on screen
+15:19:00 not back on the first page, using the Home key
+15:19:08 shot 05a_holding_app
+15:19:10 shot 05b_after_hold
+15:19:15 shot 06_app_menu_swipe
+15:19:21 shot 07_app_menu_events
+15:19:25 tapped Settings
+15:19:31 shot 08_settings_app
+15:19:35 shot 09_back_from_settings
+15:19:41 shot 10_dragging
+15:19:44 shot 11_dropped
+15:19:50 shot 11b_menu_upper_half
+15:19:58 shot 12_joining
+15:20:00 shot 13_folder_made
+15:20:05 shot 14_folder_open
+15:20:18 shot 15_renaming
+15:20:21 tapped Save
+15:20:24 shot 16_renamed
+15:20:27 shot 16b_folder_closed
+15:20:32 shot 17_google_folder
+15:20:37 shot 18_drawer
+15:20:40 tapped Enter an app name
+15:20:45 shot 19_search
+15:20:49 shot 20_letter_strip
+15:20:57 shot 21_drawer_menu
+15:21:00 tapped Add to home
+15:21:03 shot 22_added_from_menu
+15:21:07 shot 23a_drawer_opened
+15:21:14 shot 23_drawer_drag
+15:21:17 shot 24_after_drawer_drag
+15:21:25 shot 25_to_remove
+15:21:27 shot 26_after_remove
+15:21:28 shot 27_after_home_key
+15:21:32 shot 26a_edit_mode
+15:21:33 shot 26b_edit_left
+15:21:37 shot 26c_edit_again
+15:21:39 shot 26d_widget_panel
+15:21:42 shot 26e_widget_panel_scrolled
+15:21:45 shot 26f_panel_closed
+15:21:50 shot 28_settings
+15:21:52 tapped Set up my widgets
+15:21:59 shot 29_setup_other_app_1
+15:22:06 shot 30_widgets_page1
+15:22:09 shot 31_widgets_page2
+15:22:12 shot 32_widgets_page3
+15:22:19 shot 33_widget_held
+15:22:21 shot 33b_widget_frame
+15:22:24 shot 34_widget_narrower
+15:22:26 shot 34_widget_resized
+15:22:28 shot 35_frame_gone
+15:22:30 tapped Phone
+15:22:39 shot 36_after_home_key_from_app
+15:22:39 shot 37_end
+15:22:45 shot 39_drawer_with_new_dots
+15:22:52 shot 40_app_menu_with_shortcut
+15:22:54 tapped Home
+15:23:01 shot 41_shortcut_started
+15:23:12 no 'A Art' on screen
+15:23:12 using 92,406 for 'A Art'
+15:23:12 tapped A Art in the drawer
+15:23:15 shot 43_new_app_opened
+15:23:23 shot 45_drawer_dots_gone
+15:23:29 shot 46_notifications
+15:23:33 shot 47_after_notifications
+15:23:42 shot 50_style_sheet
+15:23:44 tapped Obsidian
+15:23:49 shot 51_style_obsidian
+15:23:58 tapped Smoky
+15:24:02 shot 52_style_smoky
+15:24:06 shot 53_drawer_smoky
+15:24:18 tapped Titanium
+15:24:22 shot 54_style_titanium
+15:24:31 tapped Original
+15:24:35 shot 55_style_original
+15:24:45 tapped Anodized
+15:24:49 shot 56_style_anodized
+15:24:53 shot 57_drawer_anodized
+15:25:03 slow motion: animator scale 6
+15:25:07 shot 60_press_in
+15:25:27 shot 63_menu_open
+15:25:54 shot 66_drawer_open
+15:26:44 tapped Page effect
+15:26:51 tapped Zoom
+15:27:45 tapped Page effect
+15:27:52 tapped Slide
+15:28:44 tapped Page effect
+15:28:51 tapped Fold
+15:29:20 tapped Page effect
+15:29:25 shot 68c_effect_sheet
+15:29:27 tapped Cascade
+15:29:57 shot 75_edit_open
+15:30:11 shot 76_carrying
+15:31:14 shot 73_slow_motion_end
+15:31:18 shot 80_settings_sheet
+15:31:22 tapped Accent colour
+15:31:24 shot 81_accent_sheet
+15:31:27 tapped Violet
+15:31:39 shot 82_home_violet
+15:31:42 shot 83_drawer_violet
+15:31:52 tapped Accent colour
+15:31:56 tapped Ice
+15:32:08 shot 84_home_ice_again
+15:32:17 shot 38_after_restart
+15:32:21 shot 48_cold_start_first_moment
+15:32:29 shot 49_cold_start_settled
+15:32:29 done: alive

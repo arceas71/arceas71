@@ -1,0 +1,8 @@
+Starting: Intent { act=android.intent.action.MAIN cat=[android.intent.category.HOME] }
+Status: ok
+LaunchState: COLD
+Activity: in.arceas.titaniumnoir/.MainActivity
+TotalTime: 1110
+WaitTime: 1114
+Complete
+01-02 15:32:20.094 12357 12357 I TitaniumNoir: home shown from the kept list in 174 ms
